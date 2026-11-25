@@ -4,6 +4,10 @@
 - Complete `updates`, `updatesSync`, `commits` and `rollbacks` subscriptions that
   were paused when the database was closed. Resuming them used to report an
   uncaught `StateError` and never completed them.
+- Fix the `jsonb` codec throwing when decoding strings that use JSON5-only
+  escapes (`\xHH`, `\'`, `\v`, `\0`, escaped line terminators), unescaped
+  double quotes or raw control characters, which SQLite writes as `TEXT5`
+  elements.
 - Fix the `jsonb` codec throwing when decoding integers that don't fit into 64
   bits. They are now decoded as a `double`, like `json.decode` and SQLite do.
   Hexadecimal integers above the largest 64-bit integer no longer wrap around

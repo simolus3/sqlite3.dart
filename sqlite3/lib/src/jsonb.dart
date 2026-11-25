@@ -84,6 +84,35 @@ final class _JsonbDecoder extends Converter<Uint8List, Object?> {
   }
 }
 
+/// Matches the JSON5 escapes `\xHH`, `\'`, `\v`, `\0` (not followed by a
+/// digit) and escaped line terminators, as well as any other escape (which is
+/// kept), unescaped double quotes (single-quoted JSON5 strings may contain
+/// those) and raw control characters (U+0000 to U+001F, which JSON5 allows in
+/// strings).
+final _json5Escape = RegExp(
+  r'\\(x[0-9a-fA-F]{2}|'
+  "['v]"
+  r'|0(?![0-9])|\r\n|[\n\r\u2028\u2029])|\\.|["\x00-\x1f]',
+);
+
+/// Rewrites the contents of a `TEXT5` string to the equivalent contents of a
+/// regular JSON string, which `dart:convert` can parse.
+String _text5ToJson(String text) {
+  return text.replaceAllMapped(_json5Escape, (match) {
+    final escape = match[1];
+    return switch (escape) {
+      null when match[0]!.length == 1 =>
+        '\\u${match[0]!.codeUnitAt(0).toRadixString(16).padLeft(4, '0')}',
+      null => match[0]!,
+      "'" => "'",
+      'v' => r'\u000b',
+      '0' => r'\u0000',
+      _ when escape.startsWith('x') => '\\u00${escape.substring(1)}',
+      _ => '', // Line continuation
+    };
+  });
+}
+
 final class _JsonbDecodingState {
   final Uint8List input;
   int offset = 0;
@@ -200,8 +229,8 @@ final class _JsonbDecodingState {
       _ElementType._float ||
       _ElementType._float5 => double.parse(payloadString()),
       _ElementType._text || _ElementType._textraw => payloadString(),
-      _ElementType._textJ ||
-      _ElementType._text5 => json.decode('"${payloadString()}"'),
+      _ElementType._textJ => json.decode('"${payloadString()}"'),
+      _ElementType._text5 => json.decode('"${_text5ToJson(payloadString())}"'),
       _ElementType._array => readArray(payloadLength),
       _ElementType._object => readObject(payloadLength),
       _ => _malformedJson(),

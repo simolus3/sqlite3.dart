@@ -137,6 +137,14 @@ void main() {
       expect(() => decode('0f'), throwsA(_isMalformedJsonException));
     });
 
+    test('fails for invalid text5 escapes', () {
+      // \q, \01, \x4 and \xZZ
+      expect(() => decode('295c71'), throwsFormatException);
+      expect(() => decode('395c3031'), throwsFormatException);
+      expect(() => decode('395c7834'), throwsFormatException);
+      expect(() => decode('495c785a5a'), throwsFormatException);
+    });
+
     test('fails for trailing data', () {
       expect(() => decode('10'), throwsA(_isMalformedJsonException));
     });
@@ -206,6 +214,72 @@ void main() {
       tags: 'require_built',
     );
   });
+
+  // Compares with what SQLite itself reads, which depends on its version, so
+  // this only runs against the SQLite built for this package.
+  group('decode strings written by sqlite3', () {
+    late Database database;
+
+    setUpAll(() => database = sqlite3.openInMemory());
+    tearDownAll(() => database.close());
+
+    // Decodes the JSONB sqlite3 writes for [source], which has to be a single
+    // string element of the given type (7: TEXT, 8: TEXTJ, 9: TEXT5).
+    void check(String source, int elementType, String expected) {
+      final blob =
+          database.select('SELECT jsonb(?)', [source]).single.values.single
+              as Uint8List;
+      expect(blob[0] & 0xf, elementType);
+
+      final decoded = jsonb.decode(blob);
+      expect(decoded, expected);
+
+      final sqliteJson =
+          database.select('SELECT json(?)', [blob]).single.values.single
+              as String;
+      expect(decoded, json.decode(sqliteJson));
+    }
+
+    final skip = supportsJsonb ? null : 'SQLite does not support JSONB.';
+
+    test('text5 hex escapes', () {
+      check(r'"\x41"', 9, 'A');
+      check(r'"\x41\x5cB"', 9, 'A\\B');
+      check(r'"\x41\n\t"', 9, 'A\n\t');
+    }, skip: skip);
+
+    test('text5 single quotes', () {
+      check(r"'it\'s'", 9, "it's");
+      check(r'''"\'"''', 9, "'");
+    }, skip: skip);
+
+    test('text5 vertical tab and null', () {
+      check(r'"\v"', 9, '\u000b');
+      check(r'"\0"', 9, '\u0000');
+    }, skip: skip);
+
+    test('text5 line continuations', () {
+      check('"a\\\nb"', 9, 'ab');
+      check('"a\\\r\nb"', 9, 'ab');
+      check('"a\\\rb"', 9, 'ab');
+      check('"a\\\u2028b"', 9, 'ab');
+      check('"a\\\u2029b"', 9, 'ab');
+    }, skip: skip);
+
+    test('text5 keeps escaped backslashes', () {
+      check(r'"\x41\\x41"', 9, 'A\\x41');
+    }, skip: skip);
+
+    test('text5 unescaped double quotes', () {
+      check(r"""'a"b'""", 9, 'a"b');
+    }, skip: skip);
+
+    test('text5 control characters', () {
+      check('"a\tb"', 9, 'a\tb');
+      check('"a\nb"', 9, 'a\nb');
+      check('"a\u0001b"', 9, 'a\u0001b');
+    }, skip: skip);
+  }, tags: 'require_built');
 
   group('round trips', () {
     late Database database;
