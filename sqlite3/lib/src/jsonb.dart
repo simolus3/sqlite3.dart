@@ -179,11 +179,24 @@ final class _JsonbDecodingState {
       return utf8.decode(payloadBytes());
     }
 
+    Object integer() {
+      // Integers have no size limit in JSON. Like `json.decode` and SQLite, use
+      // a double if an int can't represent the value.
+      final text = payloadString();
+      if (type == _ElementType._int) {
+        return int.tryParse(text) ?? double.parse(text);
+      }
+
+      // int.parse would wrap hex values above the largest 64-bit integer.
+      final parsed = BigInt.parse(text);
+      return parsed.isValidInt ? parsed.toInt() : parsed.toDouble();
+    }
+
     final value = switch (type) {
       _ElementType._null => null,
       _ElementType._true => true,
       _ElementType._false => false,
-      _ElementType._int || _ElementType._int5 => int.parse(payloadString()),
+      _ElementType._int || _ElementType._int5 => integer(),
       _ElementType._float ||
       _ElementType._float5 => double.parse(payloadString()),
       _ElementType._text || _ElementType._textraw => payloadString(),

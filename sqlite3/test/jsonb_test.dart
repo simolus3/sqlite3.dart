@@ -142,6 +142,62 @@ void main() {
     });
   });
 
+  group('decode integers written by sqlite3', () {
+    late Database database;
+
+    setUpAll(() => database = sqlite3.openInMemory());
+    tearDownAll(() => database.close());
+
+    // Decodes the JSONB sqlite3 writes for the integer [source] (which is
+    // an INT or INT5 element), and compares it to what SQLite reads from it.
+    void check(String source, Object expected) {
+      final blob =
+          database.select('SELECT jsonb(?)', [source]).single.values.single
+              as Uint8List;
+      expect(blob[0] & 0xf, anyOf(3, 4));
+
+      final decoded = jsonb.decode(blob);
+      expect(decoded, expected);
+      expect(decoded.runtimeType, expected.runtimeType);
+
+      final sqliteValue = database
+          .select(r"SELECT ? ->> '$'", [blob])
+          .single
+          .values
+          .single;
+      expect(decoded, sqliteValue);
+      expect(decoded.runtimeType, sqliteValue.runtimeType);
+
+      if (!source.contains('x')) {
+        expect(decoded, json.decode(source));
+      }
+    }
+
+    final skip = supportsJsonb ? null : 'SQLite does not support JSONB.';
+
+    test('64-bit boundaries', () {
+      check('9223372036854775807', 9223372036854775807);
+      check('-9223372036854775808', -9223372036854775808);
+      check('0x7FFFFFFFFFFFFFFF', 9223372036854775807);
+    }, skip: skip);
+
+    test('integers outside of 64 bits', () {
+      check('9223372036854775808', 9223372036854775808.0);
+      check('-9223372036854775809', -9223372036854775809.0);
+      check('18446744073709551616', 18446744073709551616.0);
+      check('123456789012345678901234567890', 123456789012345678901234567890.0);
+      check(
+        '-123456789012345678901234567890',
+        -123456789012345678901234567890.0,
+      );
+    }, skip: skip);
+
+    test('hex integers outside of 64 bits', () {
+      check('0x8000000000000000', 9223372036854775808.0);
+      check('0xFFFFFFFFFFFFFFFF', 18446744073709551615.0);
+    }, skip: skip);
+  });
+
   group('round trips', () {
     late Database database;
     late PreparedStatement jsonb2json, json2jsonb;
