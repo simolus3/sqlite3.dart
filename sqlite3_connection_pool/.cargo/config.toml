@@ -12,3 +12,10 @@ linker = "arm-linux-gnueabihf-gcc"
 
 [target.riscv64gc-unknown-linux-gnu]
 linker = "riscv64-linux-gnu-gcc"
+
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-soname,libsqlite3_connection_pool.so"]
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "link-arg=-Wl,-soname,libsqlite3_connection_pool.so"]
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-soname,libsqlite3_connection_pool.so"]

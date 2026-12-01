@@ -99,6 +99,9 @@ ${usedSqliteSymbols.map((symbol) => '    $symbol;').join('\n')}
               '-Wl,--version-script=$linkerScript',
               '-fstack-clash-protection',
             ],
+            // Setting DT_SONAME makes loading the library faster
+            // (https://github.com/simolus3/sqlite3.dart/issues/451).
+            if (targetOS == OS.android) '-Wl,-soname,libsqlite3.so',
             if (targetOS case OS.iOS || OS.macOS) ...[
               '-headerpad_max_install_names',
               // clang would use the temporary directory passed by
