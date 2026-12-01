@@ -42,18 +42,14 @@ void main(List<String> args) async {
         :final additionalLibraryDirectories,
         :final additionalLibraries,
       ):
-        // With Flutter on Linux (which already dynamically links SQLite through
-        // its libgtk dependency), we run into issues where loading our SQLite
-        // build causes internal symbols to be resolved against the already
-        // loaded library from the system.
-        // This is terrible and not what we ever want. A proper solution may be
-        // to use namespaces or RTLD_DEEPBIND, but hooks don't support that yet.
-        // An alternative that seems to work is to pass -Bsymbolic-functions to
-        // the linker.
-        // For the full discussion, see https://github.com/dart-lang/native/issues/2724
+        final targetOS = input.config.code.targetOS;
 
+        // On Linux and Android, enable -BSymbolic for slightly faster lookups
+        // and to avoid issues when the process already has a copy of SQLite
+        // (mainly an issue on Linux, where gtk depends on SQLite). For details,
+        // see https://github.com/dart-lang/native/issues/2724.
         String? linkerScript;
-        if (input.config.code.targetOS == OS.linux) {
+        if (targetOS == OS.linux) {
           linkerScript = input.outputDirectory.resolve('sqlite.map').path;
 
           await File(linkerScript).writeAsString('''
@@ -77,19 +73,14 @@ ${usedSqliteSymbols.map((symbol) => '    $symbol;').join('\n')}
           }.toList(),
           defines: defines,
           flags: [
-            if (input.config.code.targetOS == OS.linux) ...[
+            if (targetOS case OS.android || OS.linux) ...[
               // This avoids loading issues on Linux, see comment above.
               '-Wl,-Bsymbolic',
-              // And since we already have a designated list of symbols to
-              // export, we might as well strip the rest.
-              // TODO: Port this to other targets too.
-              '-Wl,--version-script=$linkerScript',
               '-Wl,--no-undefined',
               '-ffunction-sections',
               '-fdata-sections',
               '-Wl,--gc-sections',
               '-fstack-protector-strong',
-              '-fstack-clash-protection',
               '-D_FORTIFY_SOURCE=2',
               // TODO: Check if we should also use -z,now, given that we already
               // have -Bsymbolic
@@ -101,7 +92,14 @@ ${usedSqliteSymbols.map((symbol) => '    $symbol;').join('\n')}
                 _ => const <String>[],
               },
             ],
-            if (input.config.code.targetOS case OS.iOS || OS.macOS) ...[
+            if (targetOS == OS.linux) ...[
+              // And since we already have a designated list of symbols to
+              // export, we might as well strip the rest.
+              // TODO: Port this to other targets too.
+              '-Wl,--version-script=$linkerScript',
+              '-fstack-clash-protection',
+            ],
+            if (targetOS case OS.iOS || OS.macOS) ...[
               '-headerpad_max_install_names',
               // clang would use the temporary directory passed by
               // native_toolchain_c otherwise. So this makes improves
@@ -113,9 +111,7 @@ ${usedSqliteSymbols.map((symbol) => '    $symbol;').join('\n')}
           ],
           libraryDirectories: [...additionalLibraryDirectories],
           libraries: [
-            if (input.config.code.targetOS case OS.android || OS.linux) ...[
-              'm',
-            ],
+            if (targetOS case OS.android || OS.linux) ...['m'],
             ...additionalLibraries,
           ],
         );
