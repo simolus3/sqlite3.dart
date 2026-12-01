@@ -1,3 +1,6 @@
+## 3.9.3-dev
+
+- Update SQLCipher to version 4.21.0.
 
 ## 3.9.2
 
