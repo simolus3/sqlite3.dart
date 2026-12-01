@@ -89,10 +89,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download openssl-4.1.0 --repo openssl/openssl --pattern openssl-4.1.0.tar.gz
-          tar --extract --gzip --file openssl-4.1.0.tar.gz
-          rm openssl-4.1.0.tar.gz
-          mv openssl-4.1.0 openssl-src
+          gh release download openssl-4.1.1 --repo openssl/openssl --pattern openssl-4.1.1.tar.gz
+          tar --extract --gzip --file openssl-4.1.1.tar.gz
+          rm openssl-4.1.1.tar.gz
+          mv openssl-4.1.1 openssl-src
 
       - name: Compile OpenSSL (host)
         if: steps.cache_build.outputs.cache-hit != 'true' && !matrix.container
