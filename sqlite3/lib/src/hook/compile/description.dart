@@ -276,9 +276,70 @@ sealed class PrecompiledBinary implements SqliteBinary {
     }
 
     final tmp = File('${downloadedFile.path}.tmp');
-    await fetch(input, output, library).cast<List<int>>().pipe(tmp.openWrite());
+    await _downloadWithRetries(input, output, library, tmp);
     tmp.renameSync(downloadedFile.path);
     return downloadedFile;
+  }
+
+  /// The number of times a download is attempted before its error is reported.
+  static const _maxDownloadAttempts = 3;
+
+  /// How long to wait before the next download attempt, after [attempt]
+  /// attempts failed.
+  @visibleForTesting
+  static Duration Function(int attempt) downloadRetryDelay = _retryDelay;
+
+  static Duration _retryDelay(int attempt) => Duration(seconds: attempt);
+
+  /// Downloads [library] into [file], making up to [_maxDownloadAttempts]
+  /// attempts with a growing delay between them.
+  ///
+  /// Only errors that [_isTransientDownloadError] accepts are retried.
+  Future<void> _downloadWithRetries(
+    BuildInput input,
+    BuildOutputBuilder output,
+    PrebuiltSqliteLibrary library,
+    File file,
+  ) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        // On an error, the file's sink closes the file before the next
+        // attempt opens it again.
+        await fetch(
+          input,
+          output,
+          library,
+        ).cast<List<int>>().pipe(file.openWrite());
+        return;
+      } catch (e) {
+        if (attempt == _maxDownloadAttempts || !_isTransientDownloadError(e)) {
+          rethrow;
+        }
+
+        await Future<void>.delayed(downloadRetryDelay(attempt));
+      }
+    }
+  }
+
+  /// Whether [error], thrown while downloading, may go away on a retry.
+  ///
+  /// This is the case for connection errors and for responses with a 408, 429
+  /// or 5xx status. Other responses and files with an unexpected hash are not
+  /// retried.
+  static bool _isTransientDownloadError(Object error) {
+    return switch (error) {
+      CouldNotDownloadException(statusCode: final code?) =>
+        code == HttpStatus.requestTimeout ||
+            code == HttpStatus.tooManyRequests ||
+            // Not capped at 599: GitHub responds with a non-standard 618 when
+            // the signed URL it redirects a release download to has expired,
+            // and a new request gets a new URL.
+            code >= 500,
+      CouldNotDownloadException(:final inner) =>
+        inner is SocketException || inner is HttpException,
+      SocketException() || HttpException() => true,
+      _ => false,
+    };
   }
 }
 
@@ -331,9 +392,13 @@ final class PrecompiledFromGithubAssets extends PrecompiledBinary {
       }
 
       if (response.statusCode != HttpStatus.ok) {
+        // Read the error page, so that its connection doesn't keep the hook
+        // running after a retry succeeds.
+        await response.drain<void>().catchError((_) {});
         throw CouldNotDownloadException(
           uri,
           'Unexpected response code: ${response.statusCode} ${response.reasonPhrase}',
+          statusCode: response.statusCode,
         );
       }
 
@@ -537,7 +602,10 @@ final class CouldNotDownloadException {
   final Uri uri;
   final Object inner;
 
-  CouldNotDownloadException(this.uri, this.inner);
+  /// The status code of the response, or null if no response was received.
+  final int? statusCode;
+
+  CouldNotDownloadException(this.uri, this.inner, {this.statusCode});
 
   @override
   String toString() {
