@@ -169,7 +169,9 @@ void main() {
       expect(decoded.runtimeType, sqliteValue.runtimeType);
 
       if (!source.contains('x')) {
-        expect(decoded, json.decode(source));
+        final fromJson = json.decode(source);
+        expect(fromJson, expected);
+        expect(fromJson.runtimeType, expected.runtimeType);
       }
     }
 
