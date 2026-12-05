@@ -150,7 +150,11 @@ void main() {
 
     // Decodes the JSONB sqlite3 writes for the integer [source] (which is
     // an INT or INT5 element), and compares it to what SQLite reads from it.
-    void check(String source, Object expected) {
+    void check(
+      String source,
+      Object expected, {
+      bool compareWithSqlite = true,
+    }) {
       final blob =
           database.select('SELECT jsonb(?)', [source]).single.values.single
               as Uint8List;
@@ -160,13 +164,15 @@ void main() {
       expect(decoded, expected);
       expect(decoded.runtimeType, expected.runtimeType);
 
-      final sqliteValue = database
-          .select(r"SELECT ? ->> '$'", [blob])
-          .single
-          .values
-          .single;
-      expect(decoded, sqliteValue);
-      expect(decoded.runtimeType, sqliteValue.runtimeType);
+      if (compareWithSqlite) {
+        final sqliteValue = database
+            .select(r"SELECT ? ->> '$'", [blob])
+            .single
+            .values
+            .single;
+        expect(decoded, sqliteValue);
+        expect(decoded.runtimeType, sqliteValue.runtimeType);
+      }
 
       if (!source.contains('x')) {
         final fromJson = json.decode(source);
@@ -195,8 +201,18 @@ void main() {
     }, skip: skip);
 
     test('hex integers outside of 64 bits', () {
-      check('0x8000000000000000', 9223372036854775808.0);
-      check('0xFFFFFFFFFFFFFFFF', 18446744073709551615.0);
+      // Older SQLite versions wrap these to a negative integer when reading
+      // them, so the result is not compared to what SQLite returns.
+      check(
+        '0x8000000000000000',
+        9223372036854775808.0,
+        compareWithSqlite: false,
+      );
+      check(
+        '0xFFFFFFFFFFFFFFFF',
+        18446744073709551615.0,
+        compareWithSqlite: false,
+      );
     }, skip: skip);
   });
 
