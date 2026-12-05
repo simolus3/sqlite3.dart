@@ -746,6 +746,13 @@ final class _StreamHandlers<T, SyncCallback> {
       }
 
       void addListener() {
+        if (_database.isClosed) {
+          // Paused listeners are not registered, so close() did not reach this
+          // one. It was resumed after the database got closed.
+          newListener.close();
+          return;
+        }
+
         _addAsyncListener(newListener, dispatchSynchronously);
       }
 
