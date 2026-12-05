@@ -1,6 +1,10 @@
 ## 3.9.3-dev
 
 - Update SQLCipher to version 4.21.0.
+- Fix the `jsonb` codec throwing when decoding integers that don't fit into 64
+  bits. They are now decoded as a `double`, like `json.decode` and SQLite do.
+  Hexadecimal integers above the largest 64-bit integer no longer wrap around
+  to negative numbers.
 
 ## 3.9.2
 
