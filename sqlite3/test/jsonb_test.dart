@@ -137,6 +137,33 @@ void main() {
       expect(() => decode('0f'), throwsA(_isMalformedJsonException));
     });
 
+    test('fails for invalid text5 escapes', () {
+      // \q, \01, \x4 and \xZZ
+      expect(() => decode('295c71'), throwsFormatException);
+      expect(() => decode('395c3031'), throwsFormatException);
+      expect(() => decode('395c7834'), throwsFormatException);
+      expect(() => decode('495c785a5a'), throwsFormatException);
+    });
+
+    test('fails for json5 syntax in textj', () {
+      // Escapes only valid in JSON5: \x41, \v, \', \0 and a line continuation.
+      expect(() => decode('485c783431'), throwsFormatException);
+      expect(() => decode('285c76'), throwsFormatException);
+      expect(() => decode('285c27'), throwsFormatException);
+      expect(() => decode('285c30'), throwsFormatException);
+      expect(() => decode('285c0a'), throwsFormatException);
+
+      // Unescaped control characters and double quotes.
+      expect(() => decode('1801'), throwsFormatException);
+      expect(() => decode('1809'), throwsFormatException);
+      expect(() => decode('1822'), throwsFormatException);
+
+      // The same payloads are fine for text5.
+      expect(decode('495c783431'), 'A');
+      expect(decode('1909'), '\t');
+      expect(decode('1922'), '"');
+    });
+
     test('fails for trailing data', () {
       expect(() => decode('10'), throwsA(_isMalformedJsonException));
     });
@@ -206,6 +233,102 @@ void main() {
       tags: 'require_built',
     );
   });
+
+  group('decode strings written by sqlite3', () {
+    late Database database;
+
+    setUpAll(() => database = sqlite3.openInMemory());
+    tearDownAll(() => database.close());
+
+    // Decodes the JSONB sqlite3 writes for [source], which has to be a single
+    // string element of the given type (7: TEXT, 8: TEXTJ, 9: TEXT5).
+    void check(String source, int elementType, String expected) {
+      final blob =
+          database.select('SELECT jsonb(?)', [source]).single.values.single
+              as Uint8List;
+      expect(blob[0] & 0xf, elementType);
+
+      final decoded = jsonb.decode(blob);
+      expect(decoded, expected);
+
+      final sqliteJson =
+          database.select('SELECT json(?)', [blob]).single.values.single
+              as String;
+      expect(decoded, json.decode(sqliteJson));
+    }
+
+    final skip = supportsJsonb ? null : 'SQLite does not support JSONB.';
+
+    test('simple', () {
+      check(r'"hello world"', 7, 'hello world');
+    }, skip: skip);
+
+    test('json escapes', () {
+      check(r'"\u0061"', 8, 'a');
+
+      check("'\\\"yes\\\"'", 8, '"yes"');
+      check(r'"\\"', 8, r'\');
+      check(r'"\/"', 8, '/');
+      check(r'"\b"', 8, '\b');
+      check(r'"\f"', 8, '\f');
+      check(r'"\n"', 8, '\n');
+      check(r'"\r"', 8, '\r');
+      check(r'"\t"', 8, '\t');
+    }, skip: skip);
+
+    test('unicode escapes', () {
+      const u = r'\u';
+      check('"${u}00e9${u}00E9"', 8, '\u{e9}\u{e9}');
+      check('"${u}D83D${u}DE00"', 8, '\u{1F600}');
+      // Lone surrogates are allowed by JSON and preserved.
+      check(r'"\ud83d"', 8, '\ud83d');
+    }, skip: skip);
+
+    test('text5 hex escapes', () {
+      check(r'"\x41"', 9, 'A');
+      check(r'"\x41\x5cB"', 9, 'A\\B');
+      check(r'"\x41\n\t"', 9, 'A\n\t');
+      check(r'"\xff\xFF\xaB"', 9, 'ÿÿ«');
+    }, skip: skip);
+
+    test('text5 quotes', () {
+      check(r"'it\'s'", 9, "it's");
+      check(r'''"\'"''', 9, "'");
+    }, skip: skip);
+
+    test('text5 vertical tab and null', () {
+      check(r'"\v"', 9, '\u000b');
+      check(r'"\0"', 9, '\u0000');
+      check(r'"\0a"', 9, '\u0000a');
+      check(r'"\0\0"', 9, '\u0000\u0000');
+    }, skip: skip);
+
+    test('text5 line continuations', () {
+      check('"a\\\nb"', 9, 'ab');
+      check('"a\\\r\nb"', 9, 'ab');
+      check('"a\\\rb"', 9, 'ab');
+      check('"a\\\u2028b"', 9, 'ab');
+      check('"a\\\u2029b"', 9, 'ab');
+
+      // Continuations at the end of the string
+      check('"a\\\r"', 9, 'a');
+      check('"a\\\n"', 9, 'a');
+    }, skip: skip);
+
+    test('text5 keeps escaped backslashes', () {
+      check(r'"\x41\\x41"', 9, 'A\\x41');
+    }, skip: skip);
+
+    test('text5 unescaped double quotes', () {
+      check(r"""'a"b'""", 9, 'a"b');
+    }, skip: skip);
+
+    test('text5 control characters', () {
+      check('"a\tb"', 9, 'a\tb');
+      check('"a\nb"', 9, 'a\nb');
+      check('"a\u0001b"', 9, 'a\u0001b');
+    }, skip: skip);
+  }, tags: 'require_built');
 
   group('round trips', () {
     late Database database;

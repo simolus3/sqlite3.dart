@@ -200,8 +200,14 @@ final class _JsonbDecodingState {
       _ElementType._float ||
       _ElementType._float5 => double.parse(payloadString()),
       _ElementType._text || _ElementType._textraw => payloadString(),
-      _ElementType._textJ ||
-      _ElementType._text5 => json.decode('"${payloadString()}"'),
+      _ElementType._textJ => decodeUnquotedJsonString(
+        payloadString(),
+        json5: false,
+      ),
+      _ElementType._text5 => decodeUnquotedJsonString(
+        payloadString(),
+        json5: true,
+      ),
       _ElementType._array => readArray(payloadLength),
       _ElementType._object => readObject(payloadLength),
       _ => _malformedJson(),
@@ -211,6 +217,166 @@ final class _JsonbDecodingState {
     offset = endIndex;
     return value;
   }
+
+  static String? decodeUnquotedJsonString(
+    String source, {
+    required bool json5,
+  }) {
+    final result = StringBuffer();
+    // The next index from which a range without escape chars follows.
+    var next = 0;
+
+    void unescapedSegment(int i) {
+      if (next < i) result.write(source.substring(next, i));
+      next = i;
+    }
+
+    int hexDigit(int i) {
+      final code = source.codeUnitAt(i);
+      return switch (code) {
+        >= _$0 && <= _$9 => code - _$0,
+        >= _a && <= _f => 10 + code - _a,
+        >= _$A && <= _$F => 10 + code - _$A,
+        _ => throw FormatException('Not a hex digit', source, i),
+      };
+    }
+
+    for (var i = 0; i < source.length; i++) {
+      final unit = source.codeUnitAt(i);
+
+      void unicodeEscape() {
+        if (i + 5 >= source.length) {
+          throw FormatException('Expected four hex digits here', source, i);
+        }
+
+        final a = hexDigit(i + 2);
+        final b = hexDigit(i + 3);
+        final c = hexDigit(i + 4);
+        final d = hexDigit(i + 5);
+
+        unescapedSegment(i);
+        result.writeCharCode((a << 12) | (b << 8) | (c << 4) | d);
+        i += 5;
+        next = i + 1;
+      }
+
+      void hexEscape() {
+        if (i + 3 >= source.length) {
+          throw FormatException('Expected two hex digits here', source, i);
+        }
+
+        final a = hexDigit(i + 2);
+        final b = hexDigit(i + 3);
+
+        unescapedSegment(i);
+        result.writeCharCode((a << 4) | b);
+        i += 3;
+        next = i + 1;
+      }
+
+      /// Skips an escape sequence of [length] code units (including the
+      /// backslash), writing [replacement] if it's not null.
+      void escapeSequence(int length, int? replacement) {
+        unescapedSegment(i);
+        if (replacement != null) result.writeCharCode(replacement);
+        i += length - 1;
+        next = i + 1;
+      }
+
+      void singleEscapeCharacter(int replacement) {
+        escapeSequence(2, replacement);
+      }
+
+      if (unit == _backslash) {
+        if (i + 1 >= source.length) {
+          throw FormatException('Invalid backslash', source, i);
+        }
+
+        final escapeCode = source.codeUnitAt(i + 1);
+        switch (escapeCode) {
+          // https://www.json.org/img/string.png
+          case _doubleQuotes:
+          case _backslash:
+          case _slash:
+            singleEscapeCharacter(escapeCode);
+          case _b:
+            singleEscapeCharacter(0x08); // backspace
+          case _f:
+            singleEscapeCharacter(0x0c); // form feed
+          case _n:
+            singleEscapeCharacter(0x0a); // line feed
+          case _r:
+            singleEscapeCharacter(0x0d); // cariage return
+          case _t:
+            singleEscapeCharacter(0x09); // tab
+          case _u:
+            unicodeEscape();
+
+          // SingleEscapeCharacter in https://262.ecma-international.org/5.1/#sec-7.8.4
+          case _singleQuote when json5:
+            singleEscapeCharacter(escapeCode);
+          case _v when json5:
+            singleEscapeCharacter(0x0b); // vertical tab
+          case _$0 when json5:
+            // JSON5 requires that \0 is not followed by a digit (since that
+            // would be a legacy octal escape). Old SQLite versions allowed
+            // that, we don't.
+            if (i + 2 < source.length) {
+              final following = source.codeUnitAt(i + 2);
+              if (following >= _$0 && following <= _$9) {
+                throw FormatException('Invalid \\0 escape', source, i);
+              }
+            }
+            singleEscapeCharacter(0);
+          case _x when json5:
+            hexEscape();
+
+          // LineContinuation in https://262.ecma-international.org/5.1/#sec-7.8.4
+          case _carriageReturn when json5:
+            final hasLineFeed =
+                i + 2 < source.length && source.codeUnitAt(i + 2) == _lineFeed;
+            escapeSequence(hasLineFeed ? 3 : 2, null);
+          case _lineFeed || _lineSeparator || _paragraphSeparator when json5:
+            escapeSequence(2, null);
+          default:
+            throw FormatException('Expected escape type', source, i + 1);
+        }
+
+        continue;
+      }
+
+      // JSON5 strings may contain control characters and double quotes (if
+      // the string was quoted with single quotes) without escapes.
+      if (!json5 && (unit < 0x20 || unit == _doubleQuotes)) {
+        throw FormatException('Invalid code unit in JSON string', source, i);
+      }
+    }
+
+    unescapedSegment(source.length);
+    return result.toString();
+  }
+
+  static const _lineFeed = 0x0a;
+  static const _carriageReturn = 0x0d;
+  static const _lineSeparator = 0x2028;
+  static const _paragraphSeparator = 0x2029;
+  static const _doubleQuotes = 0x22;
+  static const _singleQuote = 0x27;
+  static const _slash = 0x2f;
+  static const _$0 = 0x30;
+  static const _$9 = 0x39;
+  static const _backslash = 0x5c;
+  static const _$A = 0x41;
+  static const _$F = 0x46;
+  static const _a = 0x61;
+  static const _b = 0x62;
+  static const _f = 0x66;
+  static const _n = 0x6e;
+  static const _r = 0x72;
+  static const _t = 0x74;
+  static const _u = 0x75;
+  static const _v = 0x76;
+  static const _x = 0x78;
 }
 
 final class _JsonbEncoder extends Converter<Object?, Uint8List> {
