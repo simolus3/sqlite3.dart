@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'abort_exception.dart';
@@ -27,14 +28,28 @@ final class PoolConnection {
 
   final PoolConnectionRef _ref;
 
-  PoolConnection._(this._ref)
+  /// The native request from which this connection has been obtained.
+  ///
+  /// This is null for connections wrapped with [unsafeFromPointer].
+  final RawPoolRequest? _request;
+
+  PoolConnection._(this._ref, this._request)
     : database = sqlite3.fromPointer(_ref.rawDatabase, borrowed: true);
 
   /// Wraps a pointer obtained through [unsafePointer].
   ///
   /// To use this safely, see the notes on [unsafePointer].
   factory PoolConnection.unsafeFromPointer(Pointer<void> connection) {
-    return PoolConnection._(PoolConnectionRef(connection.cast()));
+    return PoolConnection._(PoolConnectionRef(connection.cast()), null);
+  }
+
+  /// Wraps a [connection] obtained from [request].
+  @internal
+  factory PoolConnection.leased(
+    Pointer<void> connection,
+    RawPoolRequest request,
+  ) {
+    return PoolConnection._(PoolConnectionRef(connection.cast()), request);
   }
 
   /// The underlying pointer representing this pool connection.

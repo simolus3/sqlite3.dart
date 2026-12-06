@@ -164,7 +164,7 @@ final class SqliteConnectionPool {
 
     final connectionPointer = await future;
     final lease = ConnectionLease._(
-      PoolConnection.unsafeFromPointer(connectionPointer.connection),
+      PoolConnection.leased(connectionPointer.connection, request),
       request,
       writer,
     );
@@ -642,14 +642,14 @@ final class ExclusivePoolAccess {
     PoolConnectionRef writer,
     List<PoolConnectionRef> readers,
   ) : writer = AsyncConnection._(
-        PoolConnection.unsafeFromPointer(writer.connection),
+        PoolConnection.leased(writer.connection, _request),
         _request,
         true,
       ),
       readers = [
         for (final reader in readers)
           AsyncConnection._(
-            PoolConnection.unsafeFromPointer(reader.connection),
+            PoolConnection.leased(reader.connection, _request),
             _request,
             false,
           ),
@@ -712,7 +712,7 @@ final class ShareableAsyncConnection {
     if (request == null) return null;
 
     return ConnectionLease._(
-      .unsafeFromPointer(.fromAddress(_connection)),
+      .leased(.fromAddress(_connection), request),
       request,
       _isWriter,
     );
