@@ -806,6 +806,41 @@ void main() {
       second.returnLease();
     });
 
+    test('a shared connection interrupts from another isolate', () async {
+      final pool = testPool(readConnections: 1);
+      final reader = await pool.reader();
+      final shared = reader.shareableConnection;
+
+      final running = reader.unsafeAccessOnIsolate(
+        (conn) => conn.select(
+          'WITH RECURSIVE c(x) AS ('
+          '  VALUES(1) UNION ALL SELECT x + 1 FROM c WHERE x < 1000000000'
+          ') SELECT count(*) FROM c',
+        ),
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await Isolate.run(shared.interrupt);
+
+      await expectLater(running, throwsA(isA<PoolAbortException>()));
+      reader.returnLease();
+    });
+
+    test('interrupting a shared connection after return is a no-op', () async {
+      final pool = testPool(readConnections: 1);
+      final first = await pool.reader();
+      final shared = first.shareableConnection;
+      first.returnLease();
+
+      final second = await pool.reader();
+      shared.interrupt();
+
+      expect(await second.unsafeAccess((conn) => conn.select('SELECT 1')), [
+        {'1': 1},
+      ]);
+      second.returnLease();
+    });
+
     test('interrupting a lease does not affect the next one', () async {
       final pool = testPool(readConnections: 1);
       final first = await pool.reader();

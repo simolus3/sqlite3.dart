@@ -586,7 +586,8 @@ final class ConnectionLease extends AsyncConnection {
   ///
   /// Unlike the other methods here, this may be called while another isolate is
   /// using the connection, which is how a statement running in
-  /// [unsafeAccessOnIsolate] gets stopped.
+  /// [unsafeAccessOnIsolate] gets stopped. To interrupt from another isolate,
+  /// use [ShareableAsyncConnection.interrupt].
   ///
   /// Interrupting a statement in a transaction may roll it back, so a writer
   /// usually returns the lease afterwards. Does nothing after [returnLease],
@@ -716,5 +717,25 @@ final class ShareableAsyncConnection {
       request,
       _isWriter,
     );
+  }
+
+  /// Interrupts statements running on this connection.
+  ///
+  /// Further statements on the lease fail with a [PoolAbortException] until it
+  /// is returned. This can be called on any isolate, even while another isolate
+  /// is using the connection. If the lease has already been returned, this does
+  /// nothing.
+  ///
+  /// For connections that are part of [ExclusivePoolAccess], this aborts the
+  /// entire exclusive lease. Only statements running on this connection are
+  /// interrupted immediately though.
+  void interrupt() {
+    // Obtaining a strong reference prevents the connection from being returned
+    // to the pool while we interrupt it.
+    final request = _weak.upgrade();
+    if (request == null) return;
+
+    request.interrupt(PoolConnectionRef(.fromAddress(_connection)));
+    request.close();
   }
 }
