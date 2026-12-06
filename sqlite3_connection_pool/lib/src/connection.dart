@@ -72,14 +72,16 @@ final class PoolConnection {
   /// Don't call this once the lease has been returned, the connection may
   /// belong to someone else by then. Prefer the abortSignal of
   /// [SqliteConnectionPool.reader] and [SqliteConnectionPool.writer].
-  void interrupt() => _ref.interrupt();
+  void interrupt() => _request?.interrupt(_ref);
 
   /// Whether [interrupt] has been called for the current lease on this
   /// connection.
-  bool get isInterrupted => _ref.isInterrupted;
+  bool get isInterrupted => _isInterrupted;
+
+  bool get _isInterrupted => _request?.isInterrupted ?? false;
 
   void _checkNotInterrupted() {
-    if (_ref.isInterrupted) {
+    if (_isInterrupted) {
       throw const PoolAbortException();
     }
   }
@@ -90,7 +92,7 @@ final class PoolConnection {
   /// `sqlite3_reset` keeps the statement's `sqlite3_stmt_scanstatus` counters,
   /// so a reused statement would carry what the cancelled run recorded.
   void _resetOrDropCached(Uint8List encoded, PreparedStatement cached) {
-    if (_ref.isInterrupted) {
+    if (_isInterrupted) {
       // Finalizes the statement, so it must not be touched afterwards.
       _ref.removeCachedStatement(encoded);
     } else {
@@ -107,7 +109,7 @@ final class PoolConnection {
     try {
       return body();
     } on SqliteException catch (e) {
-      if (e.resultCode == SqlError.SQLITE_INTERRUPT && _ref.isInterrupted) {
+      if (e.resultCode == SqlError.SQLITE_INTERRUPT && _isInterrupted) {
         throw const PoolAbortException();
       }
       rethrow;
@@ -139,7 +141,7 @@ final class PoolConnection {
         stmt.reset();
         // An interrupted statement is the tail of a cancelled query, so it is
         // closed instead of being kept for the next caller.
-        if (_ref.isInterrupted || !_storeCached(encoded, stmt)) {
+        if (_isInterrupted || !_storeCached(encoded, stmt)) {
           stmt.close();
         }
       }
@@ -172,7 +174,7 @@ final class PoolConnection {
       } finally {
         stmt.reset();
         // See the note in select.
-        if (_ref.isInterrupted || !_storeCached(encoded, stmt)) {
+        if (_isInterrupted || !_storeCached(encoded, stmt)) {
           stmt.close();
         }
       }

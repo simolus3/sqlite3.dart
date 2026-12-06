@@ -467,7 +467,7 @@ base class AsyncConnection {
     return _mutex.withCriticalSection(() {
       // Checked in the critical section so that an interrupt arriving while we
       // were waiting for the mutex is seen.
-      if (honorInterrupt && _connection.isInterrupted) {
+      if (honorInterrupt && _request.isInterrupted) {
         throw const PoolAbortException();
       }
       return computation(_connection);
@@ -593,7 +593,7 @@ final class ConnectionLease extends AsyncConnection {
   /// since the connection may have been granted to someone else by then.
   void interrupt() {
     if (!_closed) {
-      _connection.interrupt();
+      _request.interrupt(PoolConnectionRef(_connection.unsafePointer.cast()));
     }
   }
 

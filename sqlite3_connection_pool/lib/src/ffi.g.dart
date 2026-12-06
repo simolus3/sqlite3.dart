@@ -45,9 +45,9 @@ external ffi.Pointer<ConnectionPool> pkg_sqlite3_connection_pool_initialize(
   ffi.Pointer<InitializedPool> pool,
 );
 
-@ffi.Native<ffi.Int Function(ffi.Pointer<PoolConnection>)>(isLeaf: true)
+@ffi.Native<ffi.Int Function(ffi.Pointer<PoolRequest>)>(isLeaf: true)
 external int pkg_sqlite3_connection_pool_is_interrupted(
-  ffi.Pointer<PoolConnection> connection,
+  ffi.Pointer<PoolRequest> request,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<PoolRequest>)>()
@@ -148,9 +148,9 @@ external int pkg_sqlite3_connection_pool_request_try_upgrade(
   ffi.Pointer<PoolRequest> weak,
 );
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<PoolConnection>)>(isLeaf: true)
+@ffi.Native<ffi.Void Function(ffi.Pointer<PoolRequest>)>(isLeaf: true)
 external void pkg_sqlite3_connection_pool_set_interrupted(
-  ffi.Pointer<PoolConnection> connection,
+  ffi.Pointer<PoolRequest> request,
 );
 
 @ffi.Native<

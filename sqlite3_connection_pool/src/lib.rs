@@ -283,19 +283,18 @@ extern "C" fn pkg_sqlite3_connection_pool_stmt_cache_remove(
     did_remove as c_int
 }
 
-/// Marks the current lease on `connection` as interrupted.
+/// Marks the lease held through `request` as interrupted.
 ///
-/// Dart calls `sqlite3_interrupt` afterwards. Unlike the other functions here this one is called
-/// from a different isolate than the one holding the lease, while that lease is in use.
+/// Unlike most other functions, this may be called while another isolate is using the lease.
 #[unsafe(no_mangle)]
-extern "C" fn pkg_sqlite3_connection_pool_set_interrupted(connection: &PoolConnection) {
-    connection.set_interrupted();
+extern "C" fn pkg_sqlite3_connection_pool_set_interrupted(request: &PoolRequestHandle) {
+    request.set_interrupted();
 }
 
-/// Whether the current lease on `connection` has been interrupted.
+/// Whether the lease held through `request` has been interrupted.
 #[unsafe(no_mangle)]
-extern "C" fn pkg_sqlite3_connection_pool_is_interrupted(connection: &PoolConnection) -> c_int {
-    connection.is_interrupted() as c_int
+extern "C" fn pkg_sqlite3_connection_pool_is_interrupted(request: &PoolRequestHandle) -> c_int {
+    request.is_interrupted() as c_int
 }
 
 /// ## Safety
