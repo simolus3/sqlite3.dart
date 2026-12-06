@@ -735,7 +735,7 @@ void main() {
       // step.
       final pool = testPool(readConnections: 1);
       final reader = await pool.reader();
-      reader.unsafeRawConnection.interrupt();
+      reader.interrupt();
 
       await expectLater(
         reader.unsafeAccess((conn) => conn.select('SELECT ?', [1])),

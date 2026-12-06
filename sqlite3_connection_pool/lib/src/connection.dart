@@ -19,9 +19,8 @@ import 'raw.dart';
 /// Pool connections are owned by the pool. All instances of this class
 /// represent _temporary references_ to a pool connection. Further, while pool
 /// connections can be sent across isolates, they must never be used
-/// concurrently, with the sole exception of [interrupt]. This makes
-/// [PoolConnection] an unsafe class to use directly, users should use prefer to
-/// use the [AsyncConnection] wrapper instead.
+/// concurrently. This makes [PoolConnection] an unsafe class to use directly,
+/// users should use prefer to use the [AsyncConnection] wrapper instead.
 final class PoolConnection {
   /// The leased database connection.
   final Database database;
@@ -56,27 +55,11 @@ final class PoolConnection {
   ///
   /// The address of this pointer can safely be sent across isolates, but:
   ///
-  ///  1. The connection must never be used concurrently. [interrupt] is the
-  ///     only exception to this.
+  ///  1. The connection must never be used concurrently.
   ///  2. The pointer is only valid until this connection is closed.
   Pointer<void> get unsafePointer {
     return _ref.connection.cast();
   }
-
-  /// Interrupts a statement running on this connection, making later calls to
-  /// [select] and [execute] on this lease throw a [PoolAbortException].
-  ///
-  /// Unlike everything else here, this may be called while another isolate is
-  /// using the connection, which is the only way to stop a running statement.
-  ///
-  /// Don't call this once the lease has been returned, the connection may
-  /// belong to someone else by then. Prefer the abortSignal of
-  /// [SqliteConnectionPool.reader] and [SqliteConnectionPool.writer].
-  void interrupt() => _request?.interrupt(_ref);
-
-  /// Whether [interrupt] has been called for the current lease on this
-  /// connection.
-  bool get isInterrupted => _isInterrupted;
 
   bool get _isInterrupted => _request?.isInterrupted ?? false;
 
@@ -100,7 +83,7 @@ final class PoolConnection {
     }
   }
 
-  /// Runs [body], reporting a statement that [interrupt] stopped as a
+  /// Runs [body], reporting statements interrupted through the lease as a
   /// [PoolAbortException].
   ///
   /// We check the flag as well as the result code, so an interrupt coming from
