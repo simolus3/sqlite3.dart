@@ -740,12 +740,12 @@ final class _StreamHandlers<T, SyncCallback> {
 
   Stream<T> _generateStream(bool dispatchSynchronously) {
     return Stream.multi((newListener) {
-      if (_database.isClosed) {
-        newListener.close();
-        return;
-      }
-
       void addListener() {
+        if (_database.isClosed) {
+          newListener.close();
+          return;
+        }
+
         _addAsyncListener(newListener, dispatchSynchronously);
       }
 
