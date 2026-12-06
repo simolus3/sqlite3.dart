@@ -1,15 +1,11 @@
-## 3.9.3-dev
+## 3.9.3
 
 - Update SQLCipher to version 4.21.0.
 - Consistently remove unused functions from precompiled libraries.
 - Apply control flow guards on precompiled libraries for all targets (these were only enabled on Linux and Android before).
 - Complete `updates`, `updatesSync`, `commits` and `rollbacks` subscriptions that
-  were paused when the database was closed. Resuming them used to report an
-  uncaught `StateError` and never completed them.
-- Fix the `jsonb` codec throwing when decoding integers that don't fit into 64
-  bits. They are now decoded as a `double`, like `json.decode` and SQLite do.
-  Hexadecimal integers above the largest 64-bit integer no longer wrap around
-  to negative numbers.
+  were paused when the database was closed.
+- Fix issues in the `jsonb` decoder for large integers and JSON5 texts.
 
 ## 3.9.2
 
