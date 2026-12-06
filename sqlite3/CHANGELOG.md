@@ -1,6 +1,8 @@
 ## 3.9.3-dev
 
 - Update SQLCipher to version 4.21.0.
+- Consistently remove unused functions from precompiled libraries.
+- Apply control flow guards on precompiled libraries for all targets (these were only enabled on Linux and Android before).
 - Complete `updates`, `updatesSync`, `commits` and `rollbacks` subscriptions that
   were paused when the database was closed. Resuming them used to report an
   uncaught `StateError` and never completed them.

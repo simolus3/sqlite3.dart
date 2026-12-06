@@ -221,7 +221,7 @@ void main() {
         await definesFor(OS.linux, {
           'windows': ['SQLITE_WINDOWS_OPTION'],
         }),
-        CompilerDefines.defaults(false),
+        CompilerDefines.defaults(),
       );
     });
 
