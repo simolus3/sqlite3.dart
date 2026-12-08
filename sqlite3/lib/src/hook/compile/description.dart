@@ -323,21 +323,17 @@ sealed class PrecompiledBinary implements SqliteBinary {
 
   /// Whether [error], thrown while downloading, may go away on a retry.
   ///
-  /// This is the case for connection errors and for responses with a 408, 429
-  /// or 5xx status. Other responses and files with an unexpected hash are not
-  /// retried.
+  /// This is the case for responses with a 408 status or any status of 500 or
+  /// above. Connection errors, other responses and files with an unexpected
+  /// hash are not retried.
   static bool _isTransientDownloadError(Object error) {
     return switch (error) {
       CouldNotDownloadException(statusCode: final code?) =>
         code == HttpStatus.requestTimeout ||
-            code == HttpStatus.tooManyRequests ||
             // Not capped at 599: GitHub responds with a non-standard 618 when
             // the signed URL it redirects a release download to has expired,
             // and a new request gets a new URL.
             code >= 500,
-      CouldNotDownloadException(:final inner) =>
-        inner is SocketException || inner is HttpException,
-      SocketException() || HttpException() => true,
       _ => false,
     };
   }

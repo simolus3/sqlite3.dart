@@ -35,14 +35,6 @@ Future<void> _drop(HttpRequest request) async {
   socket.destroy();
 }
 
-/// Closes the connection partway through the body.
-Future<void> _dropDuringBody(HttpRequest request) async {
-  final socket = await request.response.detachSocket(writeHeaders: false);
-  socket.write('HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nabc');
-  await socket.flush();
-  socket.destroy();
-}
-
 void main() {
   final retryDelay = PrecompiledBinary.downloadRetryDelay;
   late HttpServer server;
@@ -116,39 +108,18 @@ void main() {
     expect(requests, 2);
   });
 
+  test('retries a request timeout', () async {
+    answers = [_status(HttpStatus.requestTimeout), _unexpectedHash];
+
+    expect(await download(), isStateError);
+    expect(requests, 2);
+  });
+
   test('retries an expired GitHub download link', () async {
     answers = [_status(618), _unexpectedHash];
 
     expect(await download(), isStateError);
     expect(requests, 2);
-  });
-
-  test('retries a rate limit', () async {
-    answers = [_status(HttpStatus.tooManyRequests), _unexpectedHash];
-
-    expect(await download(), isStateError);
-    expect(requests, 2);
-  });
-
-  test('retries a dropped connection', () async {
-    answers = [_drop, _unexpectedHash];
-
-    expect(await download(), isStateError);
-    expect(requests, 2);
-  });
-
-  test('retries a connection closed partway through the file', () async {
-    answers = [_dropDuringBody, _unexpectedHash];
-
-    expect(await download(), isStateError);
-    expect(requests, 2);
-  });
-
-  test('gives up on a connection closed partway through the file', () async {
-    answers = [_dropDuringBody, _dropDuringBody, _dropDuringBody];
-
-    expect(await download(), isA<HttpException>());
-    expect(requests, 3);
   });
 
   test('reports the last status code after three attempts', () async {
@@ -174,6 +145,34 @@ void main() {
         (e) => e.statusCode,
         'statusCode',
         HttpStatus.notFound,
+      ),
+    );
+    expect(requests, 1);
+  });
+
+  test('does not retry a rate limit', () async {
+    answers = [_status(HttpStatus.tooManyRequests)];
+
+    expect(
+      await download(),
+      isA<CouldNotDownloadException>().having(
+        (e) => e.statusCode,
+        'statusCode',
+        HttpStatus.tooManyRequests,
+      ),
+    );
+    expect(requests, 1);
+  });
+
+  test('does not retry a dropped connection', () async {
+    answers = [_drop];
+
+    expect(
+      await download(),
+      isA<CouldNotDownloadException>().having(
+        (e) => e.statusCode,
+        'statusCode',
+        isNull,
       ),
     );
     expect(requests, 1);

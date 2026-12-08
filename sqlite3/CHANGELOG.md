@@ -1,8 +1,8 @@
 
 ## 3.9.3-wip
 
-- Hook: Retry downloads of the pre-compiled library after connection errors,
-  rate limits and server errors ([#444](https://github.com/simolus3/sqlite3.dart/issues/444)).
+- Hook: Retry downloads of the pre-compiled library after server errors and
+  timeouts ([#444](https://github.com/simolus3/sqlite3.dart/issues/444)).
 
 ## 3.9.2
 
