@@ -1,3 +1,7 @@
+## 3.9.4 (unreleased)
+
+- Update SQLite to 3.55.0.
+
 ## 3.9.3
 
 - Update SQLCipher to version 4.21.0.
