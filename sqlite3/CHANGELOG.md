@@ -1,6 +1,8 @@
 ## 3.9.4 (unreleased)
 
 - Update SQLite to 3.55.0.
+- Hook: Retry downloads of the pre-compiled library after server errors and
+  timeouts ([#444](https://github.com/simolus3/sqlite3.dart/issues/444)).
 
 ## 3.9.3
 
@@ -10,11 +12,6 @@
 - Complete `updates`, `updatesSync`, `commits` and `rollbacks` subscriptions that
   were paused when the database was closed.
 - Fix issues in the `jsonb` decoder for large integers and JSON5 texts.
-
-## 3.9.3-wip
-
-- Hook: Retry downloads of the pre-compiled library after server errors and
-  timeouts ([#444](https://github.com/simolus3/sqlite3.dart/issues/444)).
 
 ## 3.9.2
 
