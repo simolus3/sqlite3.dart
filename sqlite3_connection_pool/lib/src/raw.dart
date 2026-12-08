@@ -350,6 +350,17 @@ extension type PoolConnectionRef(
     );
   }
 
+  /// Drops the statement cached for [sql], finalizing it.
+  bool removeCachedStatement(Uint8List sql) {
+    return pkg_sqlite3_connection_pool_stmt_cache_remove(
+          connection,
+          sql.address,
+          sql.length,
+          libsqlite3.addresses.sqlite3_finalize.cast(),
+        ) !=
+        0;
+  }
+
   bool putCachedStatement(Uint8List sql, Pointer<Void> statement) {
     return pkg_sqlite3_connection_pool_stmt_cache_put(
           connection,
@@ -409,6 +420,19 @@ final class RawPoolRequest implements Finalizable {
   void notifyUpdates() {
     pkg_sqlite3_connection_pool_notify_updates(_handle);
   }
+
+  /// Marks this lease as interrupted and interrupts statements running on
+  /// [connection].
+  void interrupt(PoolConnectionRef connection) {
+    // Set the flag first so that statements starting after this call see it,
+    // sqlite3_interrupt only stops running ones.
+    pkg_sqlite3_connection_pool_set_interrupted(_handle);
+    libsqlite3.sqlite3_interrupt(connection.rawDatabase.cast());
+  }
+
+  /// Whether this lease has been interrupted.
+  bool get isInterrupted =>
+      pkg_sqlite3_connection_pool_is_interrupted(_handle) != 0;
 }
 
 /// A weak reference to a [RawPoolRequest].

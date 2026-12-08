@@ -7,6 +7,7 @@ use std::ffi::{c_char, c_int, c_void};
 use std::marker::PhantomData;
 use std::pin::Pin;
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub type ConnectionPool = Arc<PoolAndFunctions>;
@@ -60,6 +61,25 @@ impl PoolConnection {
         let cache = unsafe { &mut *cache.get() };
 
         cache.lookup(sql)
+    }
+
+    /// Drops the statement cached for `sql`, if the cache is enabled and holds one.
+    ///
+    /// ## Safety
+    ///
+    /// Same as [Self::lookup_cached_statement].
+    pub unsafe fn remove_cached_statement(
+        &self,
+        sql: &str,
+        finalize: extern "C" fn(PreparedStatement) -> c_int,
+    ) -> bool {
+        let Some(cache) = self.cached_statements.as_ref() else {
+            return false;
+        };
+        // Safety: Guaranteed by the caller.
+        let cache = unsafe { &mut *cache.get() };
+
+        cache.remove(sql, finalize)
     }
 
     /// Stores `stmt` in the statement cache, reporting whether it was inserted.
@@ -385,6 +405,7 @@ impl PoolState {
         PoolRequestHandle {
             pool,
             node: request,
+            interrupted: AtomicBool::new(false),
         }
     }
 
@@ -649,6 +670,23 @@ impl<E: ExtractEntry> LinkedList<E> {
 pub struct PoolRequestHandle {
     pub pool: ConnectionPool,
     node: NonNull<WaitNode>,
+    /// Whether this lease has been interrupted.
+    ///
+    /// `sqlite3_interrupt` only affects statements that are currently running, so leaseholders
+    /// check this before starting a statement. Since this is part of the request, it's shared
+    /// between all isolates using the lease and goes away once the lease is returned.
+    interrupted: AtomicBool,
+}
+
+impl PoolRequestHandle {
+    /// Marks this lease as interrupted.
+    pub fn set_interrupted(&self) {
+        self.interrupted.store(true, Ordering::SeqCst);
+    }
+
+    pub fn is_interrupted(&self) -> bool {
+        self.interrupted.load(Ordering::SeqCst)
+    }
 }
 
 impl Drop for PoolRequestHandle {

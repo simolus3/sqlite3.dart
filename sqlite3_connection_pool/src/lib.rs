@@ -264,6 +264,39 @@ extern "C" fn pkg_sqlite3_connection_pool_notify_updates_custom(
     send_update_notification(updates, &pool.update_listeners, &pool.functions);
 }
 
+/// Drops the statement cached for `sql` on `connection`, finalizing it.
+///
+/// ## Safety
+///
+/// Dart must only call this while holding the lease on `connection`.
+#[unsafe(no_mangle)]
+extern "C" fn pkg_sqlite3_connection_pool_stmt_cache_remove(
+    connection: &PoolConnection,
+    sql: *const u8,
+    sql_len: usize,
+    finalize: extern "C" fn(PreparedStatement) -> c_int,
+) -> c_int {
+    let sql = unsafe { str::from_utf8_unchecked(slice::from_raw_parts(sql, sql_len)) };
+    // Safety: Guaranteed by the caller.
+    let did_remove = unsafe { connection.remove_cached_statement(sql, finalize) };
+
+    did_remove as c_int
+}
+
+/// Marks the lease held through `request` as interrupted.
+///
+/// Unlike most other functions, this may be called while another isolate is using the lease.
+#[unsafe(no_mangle)]
+extern "C" fn pkg_sqlite3_connection_pool_set_interrupted(request: &PoolRequestHandle) {
+    request.set_interrupted();
+}
+
+/// Whether the lease held through `request` has been interrupted.
+#[unsafe(no_mangle)]
+extern "C" fn pkg_sqlite3_connection_pool_is_interrupted(request: &PoolRequestHandle) -> c_int {
+    request.is_interrupted() as c_int
+}
+
 /// ## Safety
 ///
 /// Dart must only call this while holding the lease on `connection`.

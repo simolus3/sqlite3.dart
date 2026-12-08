@@ -5,8 +5,10 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'abort_exception.dart';
 import 'raw.dart';
 
 /// A connection that is part of a connection pool.
@@ -25,14 +27,28 @@ final class PoolConnection {
 
   final PoolConnectionRef _ref;
 
-  PoolConnection._(this._ref)
+  /// The native request from which this connection has been obtained.
+  ///
+  /// This is null for connections wrapped with [unsafeFromPointer].
+  final RawPoolRequest? _request;
+
+  PoolConnection._(this._ref, this._request)
     : database = sqlite3.fromPointer(_ref.rawDatabase, borrowed: true);
 
   /// Wraps a pointer obtained through [unsafePointer].
   ///
   /// To use this safely, see the notes on [unsafePointer].
   factory PoolConnection.unsafeFromPointer(Pointer<void> connection) {
-    return PoolConnection._(PoolConnectionRef(connection.cast()));
+    return PoolConnection._(PoolConnectionRef(connection.cast()), null);
+  }
+
+  /// Wraps a [connection] obtained from [request].
+  @internal
+  factory PoolConnection.leased(
+    Pointer<void> connection,
+    RawPoolRequest request,
+  ) {
+    return PoolConnection._(PoolConnectionRef(connection.cast()), request);
   }
 
   /// The underlying pointer representing this pool connection.
@@ -45,23 +61,70 @@ final class PoolConnection {
     return _ref.connection.cast();
   }
 
+  bool get _isInterrupted => _request?.isInterrupted ?? false;
+
+  void _checkNotInterrupted() {
+    if (_isInterrupted) {
+      throw const PoolAbortException();
+    }
+  }
+
+  /// Resets [cached] for the next caller, or drops it from the cache when this
+  /// lease was interrupted.
+  ///
+  /// `sqlite3_reset` keeps the statement's `sqlite3_stmt_scanstatus` counters,
+  /// so a reused statement would carry what the cancelled run recorded.
+  void _resetOrDropCached(Uint8List encoded, PreparedStatement cached) {
+    if (_isInterrupted) {
+      // Finalizes the statement, so it must not be touched afterwards.
+      _ref.removeCachedStatement(encoded);
+    } else {
+      cached.reset();
+    }
+  }
+
+  /// Runs [body], reporting statements interrupted through the lease as a
+  /// [PoolAbortException].
+  ///
+  /// We check the flag as well as the result code, so an interrupt coming from
+  /// elsewhere stays a [SqliteException].
+  T _reportInterruptAsAbort<T>(T Function() body) {
+    try {
+      return body();
+    } on SqliteException catch (e) {
+      if (e.resultCode == SqlError.SQLITE_INTERRUPT && _isInterrupted) {
+        throw const PoolAbortException();
+      }
+      rethrow;
+    }
+  }
+
   /// Run a query on this connection, using the prepared statement cache if it
   /// has been enabled.
   ResultSet select(String sql, [List<Object?> parameters = const []]) {
+    _checkNotInterrupted();
     final encoded = utf8.encode(sql);
     final cached = _lookupCached(sql, encoded);
 
     final ResultSet resultSet;
     if (cached != null) {
-      resultSet = cached.select(parameters);
-      cached.reset();
+      try {
+        resultSet = _reportInterruptAsAbort(() => cached.select(parameters));
+      } finally {
+        _resetOrDropCached(encoded, cached);
+      }
     } else {
       final stmt = database.prepare(sql, checkNoTail: true);
       try {
-        resultSet = stmt.select(parameters);
+        // Checked again after compiling, since SQLite discards an interrupt
+        // arriving before a statement's first sqlite3_step.
+        _checkNotInterrupted();
+        resultSet = _reportInterruptAsAbort(() => stmt.select(parameters));
       } finally {
         stmt.reset();
-        if (!_storeCached(encoded, stmt)) {
+        // An interrupted statement is the tail of a cancelled query, so it is
+        // closed instead of being kept for the next caller.
+        if (_isInterrupted || !_storeCached(encoded, stmt)) {
           stmt.close();
         }
       }
@@ -76,26 +139,32 @@ final class PoolConnection {
   /// statement. Otherwise, this relies on prepared statements which might be
   /// cached depending on how the pool is configured.
   void execute(String sql, [List<Object?> parameters = const []]) {
+    _checkNotInterrupted();
     final encoded = utf8.encode(sql);
 
     if (_lookupCached(sql, encoded) case final cached?) {
-      cached
-        ..execute(parameters)
-        ..reset();
+      try {
+        _reportInterruptAsAbort(() => cached.execute(parameters));
+      } finally {
+        _resetOrDropCached(encoded, cached);
+      }
     } else if (parameters.isNotEmpty) {
       final stmt = database.prepare(sql, checkNoTail: true);
       try {
-        stmt.execute(parameters);
+        // See the note in select.
+        _checkNotInterrupted();
+        _reportInterruptAsAbort(() => stmt.execute(parameters));
       } finally {
         stmt.reset();
-        if (!_storeCached(encoded, stmt)) {
+        // See the note in select.
+        if (_isInterrupted || !_storeCached(encoded, stmt)) {
           stmt.close();
         }
       }
     } else {
       // The sql text is allowed to contain multiple statements, so we can't
       // cache them.
-      database.execute(sql);
+      _reportInterruptAsAbort(() => database.execute(sql));
     }
   }
 

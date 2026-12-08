@@ -1,4 +1,3 @@
-/// @docImport 'abort_exception.dart';
 library;
 
 import 'dart:async';
@@ -6,6 +5,7 @@ import 'dart:isolate';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'abort_exception.dart';
 import 'connection.dart';
 import 'mutex.dart';
 import 'raw.dart';
@@ -164,7 +164,7 @@ final class SqliteConnectionPool {
 
     final connectionPointer = await future;
     final lease = ConnectionLease._(
-      PoolConnection.unsafeFromPointer(connectionPointer.connection),
+      PoolConnection.leased(connectionPointer.connection, request),
       request,
       writer,
     );
@@ -405,7 +405,13 @@ base class AsyncConnection {
   /// pool.
   Future<void> _rollbackPendingTransaction() async {
     if (!_connection.database.autocommit) {
-      await unsafeAccessOnIsolate((db) => db.database.execute('ROLLBACK'));
+      // This runs while the lease is handed out, so an abort that has already
+      // arrived must not make reader() or writer() throw with the connection
+      // granted but never returned.
+      await _unsafeAccessOnIsolate(
+        honorInterrupt: false,
+        (db) => db.database.execute('ROLLBACK'),
+      );
     }
   }
 
@@ -449,8 +455,23 @@ base class AsyncConnection {
   Future<T> unsafeAccess<T>(
     FutureOr<T> Function(PoolConnection) computation,
   ) async {
+    return _unsafeAccess(computation, honorInterrupt: true);
+  }
+
+  Future<T> _unsafeAccess<T>(
+    FutureOr<T> Function(PoolConnection) computation, {
+    required bool honorInterrupt,
+  }) async {
     _checkNotClosed();
-    return _mutex.withCriticalSection(() => computation(_connection));
+
+    return _mutex.withCriticalSection(() {
+      // Checked in the critical section so that an interrupt arriving while we
+      // were waiting for the mutex is seen.
+      if (honorInterrupt && _request.isInterrupted) {
+        throw const PoolAbortException();
+      }
+      return computation(_connection);
+    });
   }
 
   /// On a short-lived isolate, calls [computation] as a critical section with
@@ -461,7 +482,14 @@ base class AsyncConnection {
   Future<T> unsafeAccessOnIsolate<T>(
     FutureOr<T> Function(PoolConnection) computation,
   ) {
-    return unsafeAccess((conn) {
+    return _unsafeAccessOnIsolate(computation, honorInterrupt: true);
+  }
+
+  Future<T> _unsafeAccessOnIsolate<T>(
+    FutureOr<T> Function(PoolConnection) computation, {
+    required bool honorInterrupt,
+  }) {
+    return _unsafeAccess(honorInterrupt: honorInterrupt, (conn) {
       return Isolate.run(_isolateClosure(computation, shareableConnection));
     });
   }
@@ -481,9 +509,15 @@ base class AsyncConnection {
   }
 
   /// Returns the [Database.autocommit] status for the wrapped database.
+  ///
+  /// This keeps working on a lease that has been interrupted, so that a
+  /// leaseholder can find out whether it needs to roll a transaction back.
   Future<bool> get autocommit {
     // the autocommit call is too cheap to justify a background isolate.
-    return unsafeAccess((conn) => conn.database.autocommit);
+    return _unsafeAccess(
+      honorInterrupt: false,
+      (conn) => conn.database.autocommit,
+    );
   }
 
   /// Runs [sql] with [parameters] and returns results (both the [ResultSet] and
@@ -547,6 +581,23 @@ final class ConnectionLease extends AsyncConnection {
     }
   }
 
+  /// Interrupts a statement running on this lease, making further statements
+  /// fail with a [PoolAbortException] until the lease is returned.
+  ///
+  /// Unlike the other methods here, this may be called while another isolate is
+  /// using the connection, which is how a statement running in
+  /// [unsafeAccessOnIsolate] gets stopped. To interrupt from another isolate,
+  /// use [ShareableAsyncConnection.interrupt].
+  ///
+  /// Interrupting a statement in a transaction may roll it back, so a writer
+  /// usually returns the lease afterwards. Does nothing after [returnLease],
+  /// since the connection may have been granted to someone else by then.
+  void interrupt() {
+    if (!_closed) {
+      _request.interrupt(PoolConnectionRef(_connection.unsafePointer.cast()));
+    }
+  }
+
   /// Manual signal to add tables to [SqliteConnectionPool.updatedTables].
   ///
   /// By default, local writes made while a connection was leased from the pool
@@ -562,7 +613,9 @@ final class ConnectionLease extends AsyncConnection {
   ///   3. There are pending writes from an earlier completed transaction that
   ///      haven't made it to [SqliteConnectionPool.updatedTables] yet.
   Future<void> notifyUpdates() {
-    return unsafeAccess((_) {
+    // Flushing pending updates is cleanup, so it keeps working on a lease that
+    // has been interrupted.
+    return _unsafeAccess(honorInterrupt: false, (_) {
       if (_isWriter && !_closed) {
         _request.notifyUpdates();
       }
@@ -590,14 +643,14 @@ final class ExclusivePoolAccess {
     PoolConnectionRef writer,
     List<PoolConnectionRef> readers,
   ) : writer = AsyncConnection._(
-        PoolConnection.unsafeFromPointer(writer.connection),
+        PoolConnection.leased(writer.connection, _request),
         _request,
         true,
       ),
       readers = [
         for (final reader in readers)
           AsyncConnection._(
-            PoolConnection.unsafeFromPointer(reader.connection),
+            PoolConnection.leased(reader.connection, _request),
             _request,
             false,
           ),
@@ -660,9 +713,29 @@ final class ShareableAsyncConnection {
     if (request == null) return null;
 
     return ConnectionLease._(
-      .unsafeFromPointer(.fromAddress(_connection)),
+      .leased(.fromAddress(_connection), request),
       request,
       _isWriter,
     );
+  }
+
+  /// Interrupts statements running on this connection.
+  ///
+  /// Further statements on the lease fail with a [PoolAbortException] until it
+  /// is returned. This can be called on any isolate, even while another isolate
+  /// is using the connection. If the lease has already been returned, this does
+  /// nothing.
+  ///
+  /// For connections that are part of [ExclusivePoolAccess], this aborts the
+  /// entire exclusive lease. Only statements running on this connection are
+  /// interrupted immediately though.
+  void interrupt() {
+    // Obtaining a strong reference prevents the connection from being returned
+    // to the pool while we interrupt it.
+    final request = _weak.upgrade();
+    if (request == null) return;
+
+    request.interrupt(PoolConnectionRef(.fromAddress(_connection)));
+    request.close();
   }
 }
