@@ -20,10 +20,7 @@ _Answer _status(int code) => (request) async {
   await request.response.close();
 };
 
-/// Answers with a body that doesn't match the library's hash.
-///
-/// The test server can't serve the real library, so a download that reaches
-/// this answer ends with a [StateError] instead of a file.
+/// Answers with a body that fails the hash check with a [StateError].
 Future<void> _unexpectedHash(HttpRequest request) async {
   request.response.add([1, 2, 3]);
   await request.response.close();
@@ -60,8 +57,7 @@ void main() {
     await server.close(force: true);
   });
 
-  /// Downloads the library for Linux x64 from the test server, and returns the
-  /// error the download failed with.
+  /// Downloads from the test server and returns the error it failed with.
   Future<Object?> download() async {
     Object? error;
     await testBuildHook(

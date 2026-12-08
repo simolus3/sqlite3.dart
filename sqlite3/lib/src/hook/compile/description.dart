@@ -281,20 +281,14 @@ sealed class PrecompiledBinary implements SqliteBinary {
     return downloadedFile;
   }
 
-  /// The number of times a download is attempted before its error is reported.
   static const _maxDownloadAttempts = 3;
 
-  /// How long to wait before the next download attempt, after [attempt]
-  /// attempts failed.
+  /// How long to wait after the [attempt]th failed download.
   @visibleForTesting
-  static Duration Function(int attempt) downloadRetryDelay = _retryDelay;
+  static Duration Function(int attempt) downloadRetryDelay = (attempt) =>
+      Duration(seconds: attempt);
 
-  static Duration _retryDelay(int attempt) => Duration(seconds: attempt);
-
-  /// Downloads [library] into [file], making up to [_maxDownloadAttempts]
-  /// attempts with a growing delay between them.
-  ///
-  /// Only errors that [_isTransientDownloadError] accepts are retried.
+  /// Downloads [library] into [file], retrying transient errors.
   Future<void> _downloadWithRetries(
     BuildInput input,
     BuildOutputBuilder output,
@@ -303,13 +297,9 @@ sealed class PrecompiledBinary implements SqliteBinary {
   ) async {
     for (var attempt = 1; ; attempt++) {
       try {
-        // On an error, the file's sink closes the file before the next
-        // attempt opens it again.
-        await fetch(
-          input,
-          output,
-          library,
-        ).cast<List<int>>().pipe(file.openWrite());
+        // The sink also closes the file on errors.
+        final sink = file.openWrite();
+        await fetch(input, output, library).cast<List<int>>().pipe(sink);
         return;
       } catch (e) {
         if (attempt == _maxDownloadAttempts || !_isTransientDownloadError(e)) {
@@ -321,19 +311,13 @@ sealed class PrecompiledBinary implements SqliteBinary {
     }
   }
 
-  /// Whether [error], thrown while downloading, may go away on a retry.
-  ///
-  /// This is the case for responses with a 408 status or any status of 500 or
-  /// above. Connection errors, other responses and files with an unexpected
-  /// hash are not retried.
+  /// Whether a download that failed with [error] may succeed on a retry.
   static bool _isTransientDownloadError(Object error) {
     return switch (error) {
-      CouldNotDownloadException(statusCode: final code?) =>
-        code == HttpStatus.requestTimeout ||
-            // Not capped at 599: GitHub responds with a non-standard 618 when
-            // the signed URL it redirects a release download to has expired,
-            // and a new request gets a new URL.
-            code >= 500,
+      CouldNotDownloadException(statusCode: HttpStatus.requestTimeout) => true,
+      // Not capped at 599: GitHub answers 618 once a release's signed download
+      // URL expires, and a new request gets a new URL.
+      CouldNotDownloadException(statusCode: final code?) => code >= 500,
       _ => false,
     };
   }
@@ -388,8 +372,7 @@ final class PrecompiledFromGithubAssets extends PrecompiledBinary {
       }
 
       if (response.statusCode != HttpStatus.ok) {
-        // Read the error page, so that its connection doesn't keep the hook
-        // running after a retry succeeds.
+        // An undrained body keeps the hook running after a retry succeeds.
         await response.drain<void>().catchError((_) {});
         throw CouldNotDownloadException(
           uri,
