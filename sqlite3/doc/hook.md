@@ -68,6 +68,10 @@ hooks:
 > and Android.
 > The SQLCipher build included in `package:sqlite3` releases may include an older SQLite version than
 > the default and SQLite3 Multiple Ciphers builds.
+>
+> Also, note that Dart can [silently fall back to the system's SQLite](https://github.com/dart-lang/sdk/issues/65182)
+> when native assets fail to load. This should be impossible, but ensure running a `pragma cipher_version` or
+> similar to make sure you have the correct binary ([example](https://drift.simonbinder.eu/platforms/encryption/#important-notice)).
 
 In some environments, you may want to use an internal artifact repository instead of the public
 GitHub releases. This is possible by providing the `url_pattern` user-define:

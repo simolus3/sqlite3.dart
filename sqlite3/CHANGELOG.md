@@ -1,3 +1,15 @@
+## 3.9.4 (unreleased)
+
+- Update SQLite to 3.55.0.
+
+## 3.9.3
+
+- Update SQLCipher to version 4.21.0.
+- Consistently remove unused functions from precompiled libraries.
+- Apply control flow guards on precompiled libraries for all targets (these were only enabled on Linux and Android before).
+- Complete `updates`, `updatesSync`, `commits` and `rollbacks` subscriptions that
+  were paused when the database was closed.
+- Fix issues in the `jsonb` decoder for large integers and JSON5 texts.
 
 ## 3.9.3-wip
 

@@ -998,6 +998,16 @@ void testDatabase(
       database.close();
     });
 
+    test('closes paused subscriptions when disposing the database', () async {
+      final subscription = database.updates.listen(null);
+      final done = subscription.asFuture<void>();
+      subscription.pause();
+      database.close();
+      subscription.resume();
+
+      await done.timeout(const Duration(seconds: 5));
+    });
+
     test('can listen synchronously', () async {
       var notifications = 0;
       var asyncNotifications = 0;

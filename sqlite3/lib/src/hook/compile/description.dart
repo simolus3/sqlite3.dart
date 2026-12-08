@@ -544,7 +544,7 @@ extension type const CompilerDefines(Map<String, String?> flags)
     };
 
     final start = includeDefaults
-        ? CompilerDefines.defaults(targetOS == OS.windows)
+        ? CompilerDefines.defaults()
         : const CompilerDefines({});
 
     return switch (additionalDefines) {
@@ -585,12 +585,8 @@ extension type const CompilerDefines(Map<String, String?> flags)
     return CompilerDefines(entries);
   }
 
-  static CompilerDefines defaults(bool windows) {
-    final defines = _parseLines(const LineSplitter().convert(_defaultDefines));
-    if (windows) {
-      defines['SQLITE_API'] = '__declspec(dllexport)';
-    }
-    return defines;
+  static CompilerDefines defaults() {
+    return _parseLines(const LineSplitter().convert(_defaultDefines));
   }
 }
 

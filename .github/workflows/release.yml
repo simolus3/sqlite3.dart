@@ -13,7 +13,7 @@ permissions: {}
 
 jobs:
   fetch_sqlite:
-    uses: ./.github/workflows/compile_sqlite.yml
+    uses: $/.github/workflows/compile_sqlite.yml
     permissions:
       attestations: write # Attest assets with SLSA build provenance
       id-token: write # To obtain keys used to sign attestation
