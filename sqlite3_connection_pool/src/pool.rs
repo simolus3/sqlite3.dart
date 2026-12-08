@@ -7,6 +7,7 @@ use std::ffi::{c_char, c_int, c_void};
 use std::marker::PhantomData;
 use std::pin::Pin;
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub type ConnectionPool = Arc<PoolAndFunctions>;
@@ -142,6 +143,40 @@ enum Waiter {
     Exclusive(ExclusivePoolRequest),
 }
 
+impl Waiter {
+    pub fn visit_connections(&self, mut visit: impl FnMut(ConnectionIndex) -> ()) {
+        match self {
+            Waiter::Reader(read) => {
+                if let Some(ref connection) = read.assigned_connection {
+                    visit(ConnectionIndex::Reader(*connection));
+                }
+
+                if read.has_writer {
+                    visit(ConnectionIndex::Writer);
+                }
+            }
+            Waiter::Writer(write) => {
+                if write.has_writer {
+                    visit(ConnectionIndex::Writer);
+                }
+            }
+            Waiter::Exclusive(exclusive) => {
+                if exclusive.has_writer {
+                    visit(ConnectionIndex::Writer);
+                }
+                for conn in &exclusive.obtained_read_connections {
+                    visit(ConnectionIndex::Reader(*conn));
+                }
+            }
+        }
+    }
+}
+
+enum ConnectionIndex {
+    Reader(usize),
+    Writer,
+}
+
 #[derive(Default)]
 struct ReadPoolRequest {
     assigned_connection: Option<usize>,
@@ -220,30 +255,10 @@ impl PoolState {
         self.unlink(as_mut);
 
         // Return resources owned by waiter
-        match waiter.waiter {
-            Waiter::Reader(ref reader) => {
-                if let Some(ref connection) = reader.assigned_connection {
-                    self.return_read_connection(*connection);
-                }
-
-                if reader.has_writer {
-                    self.return_write_connection();
-                }
-            }
-            Waiter::Writer(ref writer) => {
-                if writer.has_writer {
-                    self.return_write_connection();
-                }
-            }
-            Waiter::Exclusive(exclusive) => {
-                if exclusive.has_writer {
-                    self.return_write_connection()
-                }
-                for conn in exclusive.obtained_read_connections {
-                    self.return_read_connection(conn)
-                }
-            }
-        }
+        waiter.waiter.visit_connections(|conn| match conn {
+            ConnectionIndex::Reader(idx) => self.return_read_connection(idx),
+            ConnectionIndex::Writer => self.return_write_connection(),
+        });
     }
 
     fn return_read_connection(&mut self, conn: usize) {
@@ -385,6 +400,7 @@ impl PoolState {
         PoolRequestHandle {
             pool,
             node: request,
+            interrupted: Default::default(),
         }
     }
 
@@ -649,6 +665,38 @@ impl<E: ExtractEntry> LinkedList<E> {
 pub struct PoolRequestHandle {
     pub pool: ConnectionPool,
     node: NonNull<WaitNode>,
+    interrupted: AtomicBool,
+}
+
+impl PoolRequestHandle {
+    pub fn interrupt(&self) {
+        if self.interrupted.fetch_or(true, Ordering::SeqCst) {
+            // Already interrupted, nothing more to do.
+            return;
+        }
+
+        let pool = self.pool.state.lock().unwrap();
+        let sqlite3_interrupt = pool.functions.sqlite.sqlite3_interrupt;
+        let node = unsafe {
+            // Safety: WaitNodes are owned by the pool, to which we hold an exclusive reference.
+            self.node.as_ref()
+        };
+
+        // Also interrupt connections that are part of this handle. We don't need to do this for
+        // new connections, we only want an opportunity to interrupt statements that might currently
+        // run.
+        node.waiter.visit_connections(|conn| {
+            let conn = match conn {
+                ConnectionIndex::Reader(idx) => pool.reads.connections[idx].raw,
+                ConnectionIndex::Writer => pool.writes.connection.raw,
+            };
+            sqlite3_interrupt(conn);
+        });
+    }
+
+    pub fn is_interrupted(&self) -> bool {
+        self.interrupted.load(Ordering::SeqCst)
+    }
 }
 
 impl Drop for PoolRequestHandle {
@@ -679,6 +727,7 @@ pub struct SqliteFunctions {
     pub sqlite3_get_autocommit: extern "C" fn(Connection) -> c_int,
     pub sqlite3_finalize: extern "C" fn(PreparedStatement) -> c_int,
     pub sqlite3_close_v2: extern "C" fn(Connection) -> c_int,
+    pub sqlite3_interrupt: extern "C" fn(Connection) -> (),
 }
 
 /// References to `sqlite3` and `Dart_DL` functions we want to use.

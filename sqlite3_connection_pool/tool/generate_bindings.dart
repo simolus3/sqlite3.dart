@@ -24,7 +24,9 @@ void main() {
             // locks, so we can mark them as isLeaf.
             ..isLeaf =
                 node.originalName.contains('obtain') ||
-                node.originalName.contains('stmt_cache')
+                node.originalName.contains('stmt_cache') ||
+                node.originalName ==
+                    'pkg_sqlite3_connection_pool_is_interrupted'
             // Close functions are used for native finalizers
             ..exposeSymbolAddress = node.originalName.contains('close');
         },

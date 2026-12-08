@@ -395,6 +395,13 @@ base class AsyncConnection {
 
   AsyncConnection._(this._connection, this._request, this._isWriter);
 
+  /// Whether this request has been interrupted by a call to
+  /// [ShareableAsyncConnection.interrupt].
+  bool get interrupted {
+    _checkNotClosed();
+    return _request.interrupted;
+  }
+
   /// If the connection is in a transaction, rolls that transaction back.
   ///
   /// If we receive a connection that hasn't been returned in an idle state
@@ -665,4 +672,17 @@ final class ShareableAsyncConnection {
       _isWriter,
     );
   }
+
+  /// Interrupts this shared connection.
+  ///
+  /// When called for the first time, this calls [Database.interrupt] on each
+  /// leased database connection, and sets a flag on the request that can be
+  /// queried with [AsyncConnection.interrupted].
+  ///
+  /// This is mainly intended to abort long-running statements on other
+  /// isolates. The `sqlite3_connection_pool` package does not interpret the
+  /// [AsyncConnection.interrupted] flag in any way, but callers can check it
+  /// to avoid starting new statements on interrupted leases. Existing
+  /// statements are aborted by the [Database.interrupt] call.
+  void interrupt() => _weak.interrupt();
 }

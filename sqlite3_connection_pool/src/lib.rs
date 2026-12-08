@@ -169,6 +169,25 @@ extern "C" fn pkg_sqlite3_connection_pool_request_create_weak(
 }
 
 #[unsafe(no_mangle)]
+extern "C" fn pkg_sqlite3_connection_pool_is_interrupted(request: &PoolRequestHandle) -> c_int {
+    request.is_interrupted().into()
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn pkg_sqlite3_connection_pool_request_interrupt(
+    // We only pass this to ensure the WeakPoolRequest isn't GCed during this call, as that runs a
+    // finalizer freeing the Weak we're reading here.
+    _weak: dart::Handle,
+    request: *const PoolRequestHandle,
+) -> () {
+    let weak = ManuallyDrop::new(unsafe { Weak::from_raw(request) });
+
+    if let Some(handle) = weak.upgrade() {
+        handle.interrupt();
+    }
+}
+
+#[unsafe(no_mangle)]
 extern "C" fn pkg_sqlite3_connection_pool_request_try_upgrade(
     // We only pass this to ensure the WeakPoolRequest isn't GCed during this call, as that runs a
     // finalizer freeing the Weak we're reading here.

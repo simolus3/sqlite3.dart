@@ -45,6 +45,11 @@ external ffi.Pointer<ConnectionPool> pkg_sqlite3_connection_pool_initialize(
   ffi.Pointer<InitializedPool> pool,
 );
 
+@ffi.Native<ffi.Int Function(ffi.Pointer<PoolRequest>)>(isLeaf: true)
+external int pkg_sqlite3_connection_pool_is_interrupted(
+  ffi.Pointer<PoolRequest> request,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<PoolRequest>)>()
 external void pkg_sqlite3_connection_pool_notify_updates(
   ffi.Pointer<PoolRequest> request,
@@ -133,6 +138,12 @@ external void pkg_sqlite3_connection_pool_request_close(
 
 @ffi.Native<ffi.Int Function(ffi.Handle, ffi.Pointer<PoolRequest>)>()
 external int pkg_sqlite3_connection_pool_request_create_weak(
+  Object handle,
+  ffi.Pointer<PoolRequest> request,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Handle, ffi.Pointer<PoolRequest>)>()
+external void pkg_sqlite3_connection_pool_request_interrupt(
   Object handle,
   ffi.Pointer<PoolRequest> request,
 );
@@ -288,6 +299,11 @@ final class SqliteFunctions extends ffi.Struct {
   >
   sqlite3_close_v2;
 
+  external ffi.Pointer<
+    ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
+  >
+  sqlite3_interrupt;
+
   static ffi.Pointer<SqliteFunctions> $allocate(
     ffi.Allocator $allocator, {
     required ffi.Pointer<
@@ -332,13 +348,18 @@ final class SqliteFunctions extends ffi.Struct {
       ffi.NativeFunction<ffi.Int Function(ffi.Pointer<ffi.Void>)>
     >
     sqlite3_close_v2,
+    required ffi.Pointer<
+      ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
+    >
+    sqlite3_interrupt,
   }) => $allocator<SqliteFunctions>()
     ..ref.sqlite3_update_hook = sqlite3_update_hook
     ..ref.sqlite3_commit_hook = sqlite3_commit_hook
     ..ref.sqlite3_rollback_hook = sqlite3_rollback_hook
     ..ref.sqlite3_get_autocommit = sqlite3_get_autocommit
     ..ref.sqlite3_finalize = sqlite3_finalize
-    ..ref.sqlite3_close_v2 = sqlite3_close_v2;
+    ..ref.sqlite3_close_v2 = sqlite3_close_v2
+    ..ref.sqlite3_interrupt = sqlite3_interrupt;
 }
 
 final class UninitializedPool extends ffi.Opaque {}

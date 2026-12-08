@@ -1,3 +1,7 @@
+## 0.2.18-wip
+
+- Add `ShareableAsyncConnection.interrupt` to interrupt running statements.
+
 ## 0.2.17
 
 - Add `ShareableAsyncConnection` to safely share pool leases across isolates.

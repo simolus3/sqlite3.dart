@@ -238,7 +238,7 @@ void main() {
     );
     await expectLater(
       () => db.execute('INSERT OR ROLLBACK INTO foo VALUES (1);'),
-      throwsA(isA<SqliteException>()),
+      throwsA(_isSqliteException()),
     );
 
     expect(await db.autocommit, isTrue);
@@ -256,11 +256,11 @@ void main() {
     await writer.unsafeAccess((conn) {
       expect(
         () => conn.select('SELECT json(?)', ['{']),
-        throwsA(isA<SqliteException>()),
+        throwsA(_isSqliteException()),
       );
       expect(
         () => conn.execute('INSERT INTO foo VALUES (?)', [null]),
-        throwsA(isA<SqliteException>()),
+        throwsA(_isSqliteException()),
       );
       expect(conn.database.status(StatusParameter.statementUsed).current, 0);
     });
@@ -778,6 +778,88 @@ void main() {
       }
     });
   });
+
+  group('interrupt', () {
+    final interruptException = _isSqliteException(
+      code: SqlError.SQLITE_INTERRUPT,
+    );
+
+    group('running statement', () {
+      for (final interruptBackground in [false, true]) {
+        test('interrupt on background: $interruptBackground', () async {
+          final pool = testPool(readConnections: 1);
+          final reader = await pool.reader();
+
+          final started = ReceivePort();
+          final startedPort = started.sendPort;
+
+          final concurrentExpensiveStatement = reader.unsafeAccessOnIsolate((
+            conn,
+          ) {
+            var notified = false;
+            final stmt = conn.database.prepare(
+              'WITH RECURSIVE c(x) AS ('
+              '  VALUES(1) UNION ALL SELECT x + 1 FROM c '
+              '  WHERE x < 1000000000'
+              ') SELECT x FROM c',
+            );
+            final iter = stmt.selectCursor();
+            while (iter.moveNext()) {
+              if (!notified) {
+                notified = true;
+                startedPort.send(null);
+              }
+            }
+          });
+
+          // Wait for the statement to be running inside sqlite3_step.
+          await started.first;
+
+          if (interruptBackground) {
+            await Isolate.run(reader.shareableConnection.interrupt);
+          } else {
+            reader.shareableConnection.interrupt();
+          }
+
+          await expectLater(
+            concurrentExpensiveStatement,
+            throwsA(interruptException),
+          );
+          reader.returnLease();
+        });
+      }
+    });
+
+    test('query flag', () async {
+      final pool = testPool(readConnections: 1);
+      final reader = await pool.reader();
+      final shared = reader.shareableConnection;
+      shared.interrupt();
+
+      expect(reader.interrupted, isTrue);
+      expect(
+        await Isolate.run(() => shared.obtainConnection()!.interrupted),
+        isTrue,
+      );
+
+      reader.returnLease();
+    });
+
+    test('interrupting a returned lease is a no-op', () async {
+      final pool = testPool(readConnections: 1);
+      final first = await pool.reader();
+      final firstShared = first.shareableConnection;
+      first.returnLease();
+
+      final second = await pool.reader();
+      // The connection belongs to the second lease now, so this must not
+      // interrupt it.
+      firstShared.interrupt();
+
+      expect(second.interrupted, isFalse);
+      second.returnLease();
+    });
+  });
 }
 
 SqliteConnectionPool createPool({
@@ -834,4 +916,12 @@ void _startIsolateForOpenTest(SendPort notify) {
     await receiveCloseInstruction.first;
     pool.close();
   });
+}
+
+Matcher _isSqliteException({Object? code}) {
+  var matcher = isA<SqliteException>();
+  if (code != null) {
+    matcher = matcher.having((e) => e.resultCode, 'resultCode', code);
+  }
+  return matcher;
 }

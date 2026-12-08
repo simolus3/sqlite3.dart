@@ -256,7 +256,8 @@ final class RawSqliteConnectionPool implements Finalizable {
         ..sqlite3_get_autocommit = libsqlite3.addresses.sqlite3_get_autocommit
             .cast()
         ..sqlite3_finalize = libsqlite3.addresses.sqlite3_finalize.cast()
-        ..sqlite3_close_v2 = libsqlite3.addresses.sqlite3_close_v2.cast();
+        ..sqlite3_close_v2 = libsqlite3.addresses.sqlite3_close_v2.cast()
+        ..sqlite3_interrupt = libsqlite3.addresses.sqlite3_interrupt.cast();
       initOptions.functions.dart_api_data = NativeApi.initializeApiDLData;
 
       try {
@@ -390,6 +391,9 @@ final class RawPoolRequest implements Finalizable {
   bool get isCompleted =>
       _pool == null || !_pool._outstandingRequests.containsKey(_dartTag);
 
+  bool get interrupted =>
+      pkg_sqlite3_connection_pool_is_interrupted(_handle) != 0;
+
   void close() {
     _requestFinalizer.detach(_detachToken);
     pkg_sqlite3_connection_pool_request_close(_handle);
@@ -440,6 +444,10 @@ final class WeakPoolRequest {
     }
 
     return null;
+  }
+
+  void interrupt() {
+    pkg_sqlite3_connection_pool_request_interrupt(this, _weakHandle);
   }
 }
 

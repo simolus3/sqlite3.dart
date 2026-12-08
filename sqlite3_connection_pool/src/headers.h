@@ -18,6 +18,7 @@ struct SqliteFunctions {
   int (*sqlite3_get_autocommit)(Connection);
   int (*sqlite3_finalize)(void*);
   int (*sqlite3_close_v2)(Connection);
+  void (*sqlite3_interrupt)(Connection);
 };
 
 struct DartLinkData {
@@ -64,9 +65,14 @@ void pkg_sqlite3_connection_pool_query_connections(
     const ConnectionPool* pool, struct PoolConnection** writer,
     struct PoolConnection** readers, uintptr_t reader_count);
 
-int pkg_sqlite3_connection_pool_request_create_weak(Dart_Handle handle, PoolRequest* request);
-int pkg_sqlite3_connection_pool_request_try_upgrade(Dart_Handle handle, PoolRequest* weak);
+int pkg_sqlite3_connection_pool_request_create_weak(Dart_Handle handle,
+                                                    PoolRequest* request);
+int pkg_sqlite3_connection_pool_request_try_upgrade(Dart_Handle handle,
+                                                    PoolRequest* weak);
 void pkg_sqlite3_connection_pool_request_close(PoolRequest* request);
+int pkg_sqlite3_connection_pool_is_interrupted(PoolRequest* request);
+void pkg_sqlite3_connection_pool_request_interrupt(Dart_Handle handle,
+                                                   PoolRequest* request);
 
 void pkg_sqlite3_connection_pool_update_listener(const ConnectionPool* pool,
                                                  int add, DartPort listener);
