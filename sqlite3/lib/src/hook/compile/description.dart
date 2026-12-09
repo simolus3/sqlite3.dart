@@ -276,9 +276,50 @@ sealed class PrecompiledBinary implements SqliteBinary {
     }
 
     final tmp = File('${downloadedFile.path}.tmp');
-    await fetch(input, output, library).cast<List<int>>().pipe(tmp.openWrite());
+    await _downloadWithRetries(input, output, library, tmp);
     tmp.renameSync(downloadedFile.path);
     return downloadedFile;
+  }
+
+  static const _maxDownloadAttempts = 3;
+
+  /// How long to wait after the [attempt]th failed download.
+  @visibleForTesting
+  static Duration Function(int attempt) downloadRetryDelay = (attempt) =>
+      Duration(seconds: attempt);
+
+  /// Downloads [library] into [file], retrying transient errors.
+  Future<void> _downloadWithRetries(
+    BuildInput input,
+    BuildOutputBuilder output,
+    PrebuiltSqliteLibrary library,
+    File file,
+  ) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        // The sink also closes the file on errors.
+        final sink = file.openWrite();
+        await fetch(input, output, library).cast<List<int>>().pipe(sink);
+        return;
+      } catch (e) {
+        if (attempt == _maxDownloadAttempts || !_isTransientDownloadError(e)) {
+          rethrow;
+        }
+
+        await Future<void>.delayed(downloadRetryDelay(attempt));
+      }
+    }
+  }
+
+  /// Whether a download that failed with [error] may succeed on a retry.
+  static bool _isTransientDownloadError(Object error) {
+    return switch (error) {
+      CouldNotDownloadException(statusCode: HttpStatus.requestTimeout) => true,
+      // Not capped at 599: GitHub answers 618 once a release's signed download
+      // URL expires, and a new request gets a new URL.
+      CouldNotDownloadException(statusCode: final code?) => code >= 500,
+      _ => false,
+    };
   }
 }
 
@@ -331,9 +372,12 @@ final class PrecompiledFromGithubAssets extends PrecompiledBinary {
       }
 
       if (response.statusCode != HttpStatus.ok) {
+        // An undrained body keeps the hook running after a retry succeeds.
+        await response.drain<void>().catchError((_) {});
         throw CouldNotDownloadException(
           uri,
           'Unexpected response code: ${response.statusCode} ${response.reasonPhrase}',
+          statusCode: response.statusCode,
         );
       }
 
@@ -533,7 +577,10 @@ final class CouldNotDownloadException {
   final Uri uri;
   final Object inner;
 
-  CouldNotDownloadException(this.uri, this.inner);
+  /// The status code of the response, or null if no response was received.
+  final int? statusCode;
+
+  CouldNotDownloadException(this.uri, this.inner, {this.statusCode});
 
   @override
   String toString() {
