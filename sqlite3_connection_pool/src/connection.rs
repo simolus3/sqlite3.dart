@@ -1,6 +1,7 @@
 use crate::pool::ExternalFunctions;
 use lru::LruCache;
 use std::ffi::{c_int, c_void};
+use std::hash::{BuildHasher, DefaultHasher};
 use std::num::NonZeroUsize;
 use std::ptr::NonNull;
 
@@ -19,13 +20,13 @@ unsafe impl Send for PreparedStatement {}
 unsafe impl Sync for PreparedStatement {}
 
 pub struct StatementCache {
-    cache: LruCache<String, PreparedStatement>,
+    cache: LruCache<String, PreparedStatement, StaticHasher>,
 }
 
 impl StatementCache {
     pub fn new(size: usize) -> Option<Self> {
         Some(Self {
-            cache: LruCache::new(NonZeroUsize::new(size)?),
+            cache: LruCache::with_hasher(NonZeroUsize::new(size)?, StaticHasher),
         })
     }
 
@@ -54,5 +55,17 @@ impl StatementCache {
         }
 
         self.cache.clear()
+    }
+}
+
+/// Since the cache here is keyed by statements (and thus controlled by the application), replace
+/// random hash seed with something static.
+struct StaticHasher;
+
+impl BuildHasher for StaticHasher {
+    type Hasher = DefaultHasher;
+
+    fn build_hasher(&self) -> Self::Hasher {
+        DefaultHasher::default()
     }
 }

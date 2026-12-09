@@ -359,7 +359,7 @@ jobs:
         if: steps.cache_build.outputs.cache-hit != 'true'
         working-directory: sqlite3_connection_pool
         env:
-          RUSTFLAGS: "-Zlocation-detail=none -Zfmt-debug=none -Zunstable-options -Cpanic=immediate-abort"
+          RUSTFLAGS: "-Zlocation-detail=none -Zfmt-debug=none -Zunstable-options -Cpanic=immediate-abort -Cforce-frame-pointers=yes -Cforce-unwind-tables=no"
         run: cargo +nightly ndk -t armeabi-v7a -t arm64-v8a -t x86_64 -o target/android build --release -Zbuild-std=std,panic_abort -Zbuild-std-features=
 
       - name: Copy libraries

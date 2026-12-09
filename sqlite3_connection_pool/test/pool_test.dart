@@ -57,6 +57,20 @@ void main() {
     receiveControl.close();
   });
 
+  test('can reopen pool after closing it', () async {
+    createPool(directory: sandbox).close();
+
+    final pool = createPool(directory: sandbox);
+    addTearDown(pool.close);
+
+    // The pool is still open, so this must not open new connections.
+    final other = SqliteConnectionPool.open(
+      name: sandbox,
+      openConnections: () => throw StateError('should already be open'),
+    );
+    other.close();
+  });
+
   test('can open pool asynchronously', () async {
     final pool = await SqliteConnectionPool.openAsync(
       name: sandbox,

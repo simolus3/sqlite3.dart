@@ -1,7 +1,6 @@
 use crate::connection::Connection;
 use crate::dart::{DartPort, RawDartCObject, RawDartCObjectArray, RawDartCObjectValue};
 use crate::pool::ExternalFunctions;
-use std::collections::HashSet;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::mem;
 use std::ptr::NonNull;
@@ -9,14 +8,14 @@ use std::ptr::NonNull;
 #[derive(Default)]
 pub struct CollectedTableUpdates {
     /// Tables that have been updated in the current transaction (that hasn't been committed yet).
-    uncommitted_updates: HashSet<CString>,
+    uncommitted_updates: Vec<CString>,
     /// Tables that have been updated and committed but for which Dart clients have not been
     /// notified yet.
     ///
     /// We can't notify Dart clients directly in a commit hook because the notification then runs
     /// concurrently to the rest of the commit. So we might issue reads before the transaction is
     /// fully committed, causing stale data to get returned.
-    outstanding_notification: HashSet<CString>,
+    outstanding_notification: Vec<CString>,
 }
 
 impl CollectedTableUpdates {
@@ -55,20 +54,19 @@ impl CollectedTableUpdates {
     }
 
     fn handle_update(&mut self, table: &CStr) {
-        if !self.outstanding_notification.contains(table)
-            && !self.uncommitted_updates.contains(table)
-        {
-            self.uncommitted_updates.insert(table.to_owned());
+        // The number of distinct tables is small, we use a linear scan here to avoid the code size
+        // associated with hash sets. We search from the end to handle consecutive updates quickly.
+        let known = |set: &Vec<CString>| set.iter().rev().any(|t| t.as_c_str() == table);
+        if !known(&self.uncommitted_updates) && !known(&self.outstanding_notification) {
+            self.uncommitted_updates.push(table.to_owned());
         }
     }
 
     fn handle_commit(&mut self) {
+        // Entries in uncommitted_updates are never in outstanding_notification, so we don't need to
+        // de-duplicate here.
         self.outstanding_notification
-            .reserve(self.uncommitted_updates.len());
-
-        for update in self.uncommitted_updates.drain() {
-            self.outstanding_notification.insert(update);
-        }
+            .append(&mut self.uncommitted_updates);
     }
 
     fn handle_rollback(&mut self) {

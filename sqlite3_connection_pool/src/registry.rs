@@ -1,7 +1,6 @@
 use crate::connection::Connection;
 use crate::dart::{self, FunctionError};
 use crate::pool::{ConnectionPool, DartLinkData, ExternalFunctions, PoolAndFunctions, PoolState};
-use std::collections::HashMap;
 use std::ffi::c_uchar;
 use std::slice;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, Weak};
@@ -10,12 +9,12 @@ static REGISTRY: LazyLock<PoolRegistry> = LazyLock::new(|| PoolRegistry::default
 
 #[derive(Default)]
 pub struct PoolRegistry {
-    pools: Mutex<HashMap<String, Weak<PoolAndFunctions>>>,
+    pools: Mutex<Vec<(String, Weak<PoolAndFunctions>)>>,
 }
 
 pub struct UninitializedPool<'a> {
     name: &'a str,
-    guard: MutexGuard<'a, HashMap<String, Weak<PoolAndFunctions>>>,
+    guard: MutexGuard<'a, Vec<(String, Weak<PoolAndFunctions>)>>,
 }
 
 pub enum MaybeInitializedPool<'a> {
@@ -35,11 +34,15 @@ pub struct InitializedPool {
 
 impl PoolRegistry {
     fn lookup_internal<'a>(&'a self, name: &'a str) -> MaybeInitializedPool<'a> {
-        let pools = self.pools.lock().unwrap();
-        if let Some(pool) = pools.get(name) {
-            if let Some(pool) = Weak::upgrade(pool) {
-                return MaybeInitializedPool::Pool(pool);
-            }
+        let mut pools = self.pools.lock().unwrap();
+        pools.retain(|(_, pool)| pool.strong_count() > 0);
+
+        if let Some(pool) = pools
+            .iter()
+            .find(|(k, _)| k == name)
+            .and_then(|(_, p)| p.upgrade())
+        {
+            return MaybeInitializedPool::Pool(pool);
         };
 
         MaybeInitializedPool::Uninitialized(UninitializedPool { name, guard: pools })
@@ -89,7 +92,7 @@ impl<'a> UninitializedPool<'a> {
         PoolState::register_hooks_on_writer(&pool);
 
         self.guard
-            .insert(self.name.to_string(), Arc::downgrade(&pool));
+            .push((self.name.to_string(), Arc::downgrade(&pool)));
         Ok(pool)
     }
 }

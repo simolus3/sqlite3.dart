@@ -1,3 +1,7 @@
+## 0.2.19-wip
+
+- Optimize Rust library for size.
+
 ## 0.2.18
 
 - Add `ShareableAsyncConnection.interrupt` to interrupt running statements.
