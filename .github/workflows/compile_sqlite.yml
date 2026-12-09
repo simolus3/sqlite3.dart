@@ -329,7 +329,7 @@ jobs:
         id: cache_build
         with:
           path: sqlite3_connection_pool/out
-          key: pool-helper-v2-${{ runner.os }}-${{ hashFiles('sqlite3_connection_pool/src/**', 'sqlite3_connection_pool/Cargo.toml', 'sqlite3_connection_pool/.cargo/**') }}
+          key: pool-helper-v2-${{ runner.os }}-${{ hashFiles('sqlite3_connection_pool/src/**', 'sqlite3_connection_pool/Cargo.toml', 'sqlite3_connection_pool/.cargo/**', 'sqlite3_connection_pool/tool/build_*.sh', '.github/workflows/compile_sqlite.yml') }}
       - name: Install rust
         if: steps.cache_build.outputs.cache-hit != 'true'
         run: |
@@ -391,7 +391,7 @@ jobs:
         id: cache_build
         with:
           path: sqlite3_connection_pool/out
-          key: pool-helper-v2-${{ runner.os }}-${{ hashFiles('sqlite3_connection_pool/src/**', 'sqlite3_connection_pool/Cargo.toml', 'sqlite3_connection_pool/.cargo/**') }}
+          key: pool-helper-v2-${{ runner.os }}-${{ hashFiles('sqlite3_connection_pool/src/**', 'sqlite3_connection_pool/Cargo.toml', 'sqlite3_connection_pool/.cargo/**', 'sqlite3_connection_pool/tool/build_apple.sh') }}
       - name: Install rust
         if: steps.cache_build.outputs.cache-hit != 'true'
         run: |
@@ -431,24 +431,24 @@ jobs:
         id: cache_build
         with:
           path: sqlite3_connection_pool/out
-          key: pool-helper-v2-${{ runner.os }}-${{ hashFiles('sqlite3_connection_pool/src/**', 'sqlite3_connection_pool/Cargo.toml', 'sqlite3_connection_pool/.cargo/**') }}
+          key: pool-helper-v2-${{ runner.os }}-${{ hashFiles('sqlite3_connection_pool/src/**', 'sqlite3_connection_pool/Cargo.toml', 'sqlite3_connection_pool/.cargo/**', '.github/workflows/compile_sqlite.yml') }}
       - name: Install rust
         if: steps.cache_build.outputs.cache-hit != 'true'
         run: |
-          rustup toolchain install nightly --component rust-src
-          rustup target add --toolchain nightly x86_64-pc-windows-msvc
-          rustup target add --toolchain nightly aarch64-pc-windows-msvc
+          # TODO: Use latest nightly again after https://github.com/rust-lang/rust/issues/167284
+          rustup toolchain install nightly-2026-12-08 --component rust-src
+          rustup target add --toolchain nightly-2026-12-08 x86_64-pc-windows-msvc
+          rustup target add --toolchain nightly-2026-12-08 aarch64-pc-windows-msvc
       - name: Build for Windows
         if: steps.cache_build.outputs.cache-hit != 'true'
         working-directory: sqlite3_connection_pool
         env:
-          toolchain: nightly
+          toolchain: nightly-2026-12-08
           components: rust-src
           RUSTFLAGS: "-Zlocation-detail=none -Zfmt-debug=none -Zunstable-options -Cpanic=immediate-abort"
         run: |
-          rustup component add rust-src --toolchain nightly-x86_64-pc-windows-msvc
-          cargo +nightly build --release -Z build-std=std,panic_abort -Z build-std-features= --target x86_64-pc-windows-msvc
-          cargo +nightly build --release -Z build-std=std,panic_abort -Z build-std-features= --target aarch64-pc-windows-msvc
+          cargo +nightly-2026-12-08 build --release -Z build-std=std,panic_abort -Z build-std-features= --target x86_64-pc-windows-msvc
+          cargo +nightly-2026-12-08 build --release -Z build-std=std,panic_abort -Z build-std-features= --target aarch64-pc-windows-msvc
       - name: Copy libraries
         if: steps.cache_build.outputs.cache-hit != 'true'
         working-directory: sqlite3_connection_pool
