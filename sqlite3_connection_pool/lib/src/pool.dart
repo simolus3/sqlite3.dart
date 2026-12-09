@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:meta/meta.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'connection.dart';
@@ -397,6 +398,7 @@ base class AsyncConnection {
 
   /// Whether this request has been interrupted by a call to
   /// [ShareableAsyncConnection.interrupt].
+  @experimental
   bool get interrupted {
     _checkNotClosed();
     return _request.interrupted;
@@ -684,5 +686,6 @@ final class ShareableAsyncConnection {
   /// [AsyncConnection.interrupted] flag in any way, but callers can check it
   /// to avoid starting new statements on interrupted leases. Existing
   /// statements are aborted by the [Database.interrupt] call.
+  @experimental
   void interrupt() => _weak.interrupt();
 }

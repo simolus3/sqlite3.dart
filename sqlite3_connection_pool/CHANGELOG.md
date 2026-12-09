@@ -1,4 +1,4 @@
-## 0.2.18-wip
+## 0.2.18
 
 - Add `ShareableAsyncConnection.interrupt` to interrupt running statements.
 
