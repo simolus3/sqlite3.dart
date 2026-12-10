@@ -31,20 +31,36 @@ void main(List<String> args) {
                          (offset == 0) ? "%s" : ",%s", featureTags[k].name);''',
     '''
         int n = (int) strlen(sqlite3_snprintf((int) (sizeof(hwInfoBuf) - offset), hwInfoBuf + offset,
-                         (offset == 0) ? "%s" : ",%s", featureTags[k].name)); // patched by patch_sqlite3mc.dart''',
+                         (offset == 0) ? "%s" : ",%s", featureTags[k].name));''',
   );
 
   // argon2 encoding
   replace(
     'sprintf(tmp, "%lu", (unsigned long)(x));',
-    'sqlite3_snprintf(sizeof(tmp), tmp, "%lu", (unsigned long)(x)); // patched by patch_sqlite3mc.dart',
+    'sqlite3_snprintf(sizeof(tmp), tmp, "%lu", (unsigned long)(x));',
   );
 
   // rekey_salt pragma
   replace(
     'sprintf(&saltHex[2*j], "%02x", saltRaw[j]);',
-    'sqlite3_snprintf(3, &saltHex[2*j], "%02x", saltRaw[j]); // patched by patch_sqlite3mc.dart',
+    'sqlite3_snprintf(3, &saltHex[2*j], "%02x", saltRaw[j]);',
   );
+
+  // Workaround for required includes being dropped when compiling without
+  // AES: https://github.com/utelle/SQLite3MultipleCiphers/issues/324.
+  const headerStart = '/*** Begin of #include "cipher_common.h" ***/';
+  const headerEnd = '/*** End of #include "cipher_common.h" ***/';
+  const aesBlock =
+      '#if HAVE_CIPHER_AES_128_CBC || HAVE_CIPHER_AES_256_CBC || '
+      'HAVE_CIPHER_SQLCIPHER || HAVE_CIPHER_AES256GCM\n'
+      '/* The AES implementation is part of this build';
+  final start = source.indexOf(headerStart);
+  final end = source.indexOf(headerEnd, start);
+  if (start < 0 || end < 0) {
+    throw StateError('Could not find cipher_common.h in ${file.path}');
+  }
+  final header = source.substring(start, end + headerEnd.length);
+  replace(aesBlock, '$header\n\n$aesBlock');
 
   file.writeAsStringSync(source);
 }

@@ -5,7 +5,7 @@ import 'dart:io';
 const sqlitePath = 'sqlite-amalgamation-3550000';
 const sqliteSource = 'https://sqlite.org/2026/$sqlitePath.zip';
 const sqliteMultipleCiphersSource =
-    'https://github.com/utelle/SQLite3MultipleCiphers/releases/download/v2.7.1/sqlite3mc-2.7.1-sqlite-3.54.1-amalgamation.zip';
+    'https://github.com/utelle/SQLite3MultipleCiphers/releases/download/v2.8.0/sqlite3mc-2.8.0-sqlite-3.54.1-amalgamation.zip';
 
 const sqlcipherVersion = '4.21.0';
 const sqlcipherSource =
