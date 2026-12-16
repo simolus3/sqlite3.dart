@@ -3,6 +3,8 @@
 - Update SQLite to 3.55.0.
 - Hook: Introduce `source: sqlcipher4` as an alias for `source: sqlcipher`.
 - Hook: Experimentally bundle SQLCipher version 5 with `source: sqlcipher5`.
+- Hook: Retry downloads of the pre-compiled library after server errors and
+  timeouts ([#444](https://github.com/simolus3/sqlite3.dart/issues/444)).
 
 ## 3.9.3
 
