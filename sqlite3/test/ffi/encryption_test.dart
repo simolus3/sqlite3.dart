@@ -12,7 +12,7 @@ void main() {
   test('encryption', () {
     final LibraryType libraryType = _inferLibraryType();
 
-    if (libraryType == LibraryType.sqlcipher ||
+    if (libraryType == LibraryType.sqlcipher5 ||
         libraryType == LibraryType.sqlite3mc) {
       testEncryptAndOpenEncrypted();
     }
@@ -50,7 +50,7 @@ LibraryType _inferLibraryType() {
     // Sqlcipher can check PRAGMA cipher_version
     final cipherVersionRows = db.select('PRAGMA cipher_version');
     if (cipherVersionRows.isNotEmpty) {
-      return LibraryType.sqlcipher;
+      return LibraryType.sqlcipher5;
     }
 
     // PRAGMA cipher is available in sqlite3mc

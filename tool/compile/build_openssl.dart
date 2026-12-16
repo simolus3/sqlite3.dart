@@ -10,7 +10,10 @@ import 'package:native_toolchain_c/src/tool/tool_resolver.dart';
 /// To use this script:
 ///
 ///   1. Download an OpenSSL 4.x release to `openssl-src/`.
-///   2. `dart tool/build_openssl.dart <linux | android | windows>`.
+///   2. `dart tool/build_openssl.dart <linux | android | windows | apple>`.
+///
+/// Outputs are written to `openssl-compiled/<os>-<arch>/`. For iOS targets, we
+/// also compile for `ios_sim`.
 void main(List<String> args) async {
   final src = Directory('openssl-src');
   if (!await src.exists()) {
@@ -27,39 +30,33 @@ void main(List<String> args) async {
   var hadFailure = false;
 
   for (final platform in args) {
-    final OS targetOS;
-    final List<Architecture> targetArchs;
+    final List<_Target> targets;
 
     switch (platform) {
       case 'linux':
-        targetArchs = _linuxArchitectures;
-        targetOS = OS.linux;
-        break;
+        targets = _linuxTargets;
       case 'android':
-        targetArchs = _androidArchitectures;
-        targetOS = OS.android;
-        break;
+        targets = _androidTargets;
       case 'windows':
-        targetArchs = _windowsArchitectures;
-        targetOS = OS.windows;
-        break;
+        targets = _windowsTargets;
+      case 'apple':
+        targets = _appleTargets;
       default:
         throw UnsupportedError(
-          'Unsupported target OS, expected linux, windows or android.',
+          'Unsupported target OS, expected linux, windows, android or apple.',
         );
     }
 
-    for (final arch in targetArchs) {
+    for (final buildTarget in targets) {
       try {
         await _buildOpenSSL(
-          targetOS: targetOS,
-          targetArchitecture: arch,
+          target: buildTarget,
           sharedOutputDirectory: target,
           openSslSrcDir: src,
         );
       } catch (e, s) {
         hadFailure = true;
-        print('Build failed for $platform-$arch: $e');
+        print('Build failed for ${buildTarget.directoryName}: $e');
         print(s);
       }
     }
@@ -69,17 +66,15 @@ void main(List<String> args) async {
 }
 
 Future<void> _buildOpenSSL({
-  required OS targetOS,
-  required Architecture targetArchitecture,
+  required _Target target,
   required Directory sharedOutputDirectory,
   required Directory openSslSrcDir,
 }) async {
+  final _Target(os: targetOS, architecture: targetArchitecture) = target;
   final tmp = await Directory.systemTemp.createTemp('compile-openssl');
 
   final outputDirectory = Directory.fromUri(
-    sharedOutputDirectory.uri.resolve(
-      '${targetOS.name}-${targetArchitecture.name}',
-    ),
+    sharedOutputDirectory.uri.resolve(target.directoryName),
   ).absolute;
 
   // We configure the project from a separate folder per ABI, to support parallel builds
@@ -91,7 +86,7 @@ Future<void> _buildOpenSSL({
       .resolve('Configure')
       .toFilePath();
 
-  final configName = _resolveConfigName(targetOS, targetArchitecture);
+  final configName = _resolveConfigName(target);
 
   final Map<String, String> extraEnv = {};
   if (targetOS == OS.android) {
@@ -123,6 +118,16 @@ Future<void> _buildOpenSSL({
         _ => const <String>[],
       },
       '--cross-compile-prefix=${_linuxCrossCompilePrefix(targetArchitecture)}',
+    ],
+    if (targetOS == OS.macOS || targetOS == OS.iOS) ...[
+      '-fvisibility=hidden',
+      // Keep in sync with deployment targets in build_sqlite.dart
+      switch (target) {
+        _Target(os: OS.macOS) => '-mmacosx-version-min=13.0',
+        _Target(os: OS.iOS, iOSSimulator: true) =>
+          '-mios-simulator-version-min=12.0',
+        _ => '-miphoneos-version-min=12.0',
+      },
     ],
   ];
 
@@ -159,7 +164,7 @@ Future<void> _buildOpenSSL({
         workingDirectory: openSslBuildDirPath,
         environment: extraEnv,
       );
-    case OS.linux:
+    case OS.linux || OS.macOS:
       // run ./Configure with the target OS and architecture
       await _run(
         'perl',
@@ -189,7 +194,8 @@ Future<void> _buildOpenSSL({
         environment: extraEnv,
       );
 
-      break;
+    default:
+      throw UnsupportedError('Unsupported host OS: ${OS.current}');
   }
 
   await tmp.delete(recursive: true);
@@ -238,7 +244,20 @@ Future<void> _run(
   }
 }
 
-String _resolveConfigName(OS os, Architecture architecture) {
+String _resolveConfigName(_Target target) {
+  final _Target(:os, :architecture) = target;
+
+  if (os == OS.iOS) {
+    return switch ((architecture, target.iOSSimulator)) {
+      (Architecture.arm64, false) => 'ios64-xcrun',
+      (Architecture.arm64, true) => 'iossimulator-arm64-xcrun',
+      (Architecture.x64, true) => 'iossimulator-x86_64-xcrun',
+      _ => throw UnsupportedError(
+        'Unsupported target: ${target.directoryName}',
+      ),
+    };
+  }
+
   return switch ((os, architecture)) {
     (OS.android, Architecture.arm) => 'android-arm',
     (OS.android, Architecture.arm64) => 'android-arm64',
@@ -253,6 +272,8 @@ String _resolveConfigName(OS os, Architecture architecture) {
     (OS.windows, Architecture.arm64) => 'VC-WIN64-ARM',
     (OS.windows, Architecture.ia32) => 'VC-WIN32',
     (OS.windows, Architecture.x64) => 'VC-WIN64A',
+    (OS.macOS, Architecture.arm64) => 'darwin64-arm64',
+    (OS.macOS, Architecture.x64) => 'darwin64-x86_64',
     _ => throw UnsupportedError(
       'Unsupported target combination: ${os.name}-${architecture.name}',
     ),
@@ -281,7 +302,6 @@ const _configArgs = [
   'no-camellia',
   'no-cast',
   'no-chacha',
-  'no-cmac',
   'no-des',
   'no-dh',
   'no-dsa',
@@ -315,23 +335,44 @@ String _linuxCrossCompilePrefix(Architecture architecture) {
   };
 }
 
-const _linuxArchitectures = [
-  Architecture.arm,
-  Architecture.arm64,
-  Architecture.ia32,
-  Architecture.x64,
-  Architecture.riscv64,
+const _linuxTargets = [
+  _Target(OS.linux, Architecture.arm),
+  _Target(OS.linux, Architecture.arm64),
+  _Target(OS.linux, Architecture.ia32),
+  _Target(OS.linux, Architecture.x64),
+  _Target(OS.linux, Architecture.riscv64),
 ];
 
-const _androidArchitectures = [
-  Architecture.arm,
-  Architecture.arm64,
-  Architecture.ia32,
-  Architecture.x64,
+const _androidTargets = [
+  _Target(OS.android, Architecture.arm),
+  _Target(OS.android, Architecture.arm64),
+  _Target(OS.android, Architecture.ia32),
+  _Target(OS.android, Architecture.x64),
 ];
 
-const _windowsArchitectures = [
-  Architecture.ia32,
-  Architecture.x64,
-  Architecture.arm64,
+const _windowsTargets = [
+  _Target(OS.windows, Architecture.ia32),
+  _Target(OS.windows, Architecture.x64),
+  _Target(OS.windows, Architecture.arm64),
 ];
+
+const _appleTargets = [
+  _Target(OS.macOS, Architecture.arm64),
+  _Target(OS.macOS, Architecture.x64),
+  _Target(OS.iOS, Architecture.arm64),
+  _Target(OS.iOS, Architecture.arm64, iOSSimulator: true),
+  _Target(OS.iOS, Architecture.x64, iOSSimulator: true),
+];
+
+final class _Target {
+  final OS os;
+  final Architecture architecture;
+  final bool iOSSimulator;
+
+  const _Target(this.os, this.architecture, {this.iOSSimulator = false});
+
+  String get directoryName {
+    final osName = iOSSimulator ? 'ios_sim' : os.name;
+    return '$osName-${architecture.name}';
+  }
+}

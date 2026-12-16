@@ -49,14 +49,24 @@ hooks:
       source: test-sqlite3mc
       directory: $outPath/
 ''');
-      case 'compiled-sqlcipher':
+      case 'compiled-sqlcipher4':
         final outPath = p.relative('sqlite-compiled', from: p.dirname(path));
 
         out.write('''
 hooks:
   user_defines:
     sqlite3:
-      source: test-sqlcipher
+      source: test-sqlcipher4
+      directory: $outPath/
+''');
+      case 'compiled-sqlcipher5':
+        final outPath = p.relative('sqlite-compiled', from: p.dirname(path));
+
+        out.write('''
+hooks:
+  user_defines:
+    sqlite3:
+      source: test-sqlcipher5
       directory: $outPath/
 ''');
       default:

@@ -13,13 +13,17 @@ enum LibraryType {
   /// https://github.com/utelle/SQLite3MultipleCiphers.
   sqlite3mc,
 
-  /// SQLCipher build, with sources taken from https://github.com/sqlcipher/sqlcipher.
-  sqlcipher;
+  /// SQLCipher version 4 build, with sources taken from https://github.com/sqlcipher/sqlcipher.
+  sqlcipher4,
+
+  /// Experimental build of SQLCipher version 5.
+  sqlcipher5;
 
   String get basename => switch (this) {
     LibraryType.sqlite3 => 'sqlite3',
     LibraryType.sqlite3mc => 'sqlite3mc',
-    LibraryType.sqlcipher => 'sqlcipher',
+    LibraryType.sqlcipher4 => 'sqlcipher4',
+    LibraryType.sqlcipher5 => 'sqlcipher5',
   };
 
   String filename(CodeConfig config) {

@@ -184,10 +184,17 @@ jobs:
         dart test --test-randomize-ordering-seed "random" -P ci -P encrypted
       working-directory: sqlite3/
 
-    - name: Enable sqlcipher
+    - name: Enable sqlcipher (version 4)
       run: |
-        dart run tool/hook_overrides.dart compiled-sqlcipher
-    - name: Test sqlite3 package with sqlcipher
+        dart run tool/hook_overrides.dart compiled-sqlcipher4
+    - name: Test sqlite3 package with sqlcipher (v4)
+      run: |
+        dart test --test-randomize-ordering-seed "random" -P ci -P encrypted
+      working-directory: sqlite3/
+    - name: Enable sqlcipher (version 5)
+      run: |
+        dart run tool/hook_overrides.dart compiled-sqlcipher5
+    - name: Test sqlite3 package with sqlcipher (v5)
       run: |
         dart test --test-randomize-ordering-seed "random" -P ci -P encrypted
       working-directory: sqlite3/
@@ -380,7 +387,7 @@ jobs:
 
       - name: Enable sqlcipher
         run: |
-          dart run tool/hook_overrides.dart compiled-sqlcipher
+          dart run tool/hook_overrides.dart compiled-sqlcipher5
 
       - name: Flutter sqlcipher tests on macOS
         working-directory: examples/flutter_integration_tests
@@ -464,5 +471,5 @@ jobs:
             cd examples/flutter_integration_tests && flutter test integration_test
             dart run tool/hook_overrides.dart compiled-ciphers
             cd examples/flutter_integration_tests && flutter test integration_test
-            dart run tool/hook_overrides.dart compiled-sqlcipher
+            dart run tool/hook_overrides.dart compiled-sqlcipher5
             cd examples/flutter_integration_tests && flutter test integration_test -Dsqlite3.sqlcipher=true

@@ -56,8 +56,13 @@ void main(List<String> args) async {
     sqliteDirectory,
   );
   generateAndWriteSbom(
-    'sqlcipher.bom.json',
-    _generateForSqlCipher,
+    'sqlcipher4.bom.json',
+    (libs) => _generateForSqlCipher(libs, false),
+    sqliteDirectory,
+  );
+  generateAndWriteSbom(
+    'sqlcipher5.bom.json',
+    (libs) => _generateForSqlCipher(libs, true),
     sqliteDirectory,
   );
   generateAndWriteSbom(
@@ -247,12 +252,22 @@ Future<Object?> _generateForSqliteMultipleCiphers(
   );
 }
 
-Future<Object?> _generateForSqlCipher(Directory precompiledLibraries) async {
+Future<Object?> _generateForSqlCipher(
+  Directory precompiledLibraries,
+  bool v5,
+) async {
+  final suffix = v5 ? '5' : '4';
+  final version = v5
+      ? download_sqlite.sqlcipher5Version
+      : download_sqlite.sqlcipher4Version;
+  final bomRef = 'sqlcipher$suffix';
   final pubspec = await _parsePubspec('sqlite3');
 
   final binaries = await _scanBinaries(
     precompiledLibraries,
-    (name) => name.startsWith('libsqlcipher.') || name.startsWith('sqlcipher.'),
+    (name) =>
+        name.startsWith('libsqlcipher$suffix.') ||
+        name.startsWith('sqlcipher$suffix.'),
   );
   final openSslVersion = File('tool/openssl_version').readAsStringSync().trim();
 
@@ -265,8 +280,8 @@ Future<Object?> _generateForSqlCipher(Directory precompiledLibraries) async {
     ),
     components: [
       {
-        'version': download_sqlite.sqlcipherVersion,
-        'bom-ref': 'sqlcipher',
+        'version': download_sqlite.sqlcipher4Version,
+        'bom-ref': bomRef,
         'license': [
           {'expression': 'BSD-3-Clause'},
         ],
@@ -274,8 +289,7 @@ Future<Object?> _generateForSqlCipher(Directory precompiledLibraries) async {
           {'type': 'vcs', 'url': 'https://github.com/sqlcipher/sqlcipher'},
           {'url': 'https://www.zetetic.net/sqlcipher/', 'type': 'website'},
         ],
-        'cpe':
-            'cpe:2.3:a:zetetic:sqlcipher:${download_sqlite.sqlcipherVersion}:*:*:*:*:*:*:*',
+        'cpe': 'cpe:2.3:a:zetetic:sqlcipher:$version:*:*:*:*:*:*:*',
       },
       {
         'version': openSslVersion,
@@ -296,12 +310,13 @@ Future<Object?> _generateForSqlCipher(Directory precompiledLibraries) async {
         {
           'ref': binary.ref,
           'dependsOn': [
-            'sqlcipher',
+            bomRef,
             // Outside of Apple platforms, we statically link OpenSSL into
             // our SQLCipher build.
-            if (binary.name.contains('windows') ||
-                binary.name.contains('linux') ||
-                binary.name.contains('android'))
+            if (v5 ||
+                (binary.name.contains('windows') ||
+                    binary.name.contains('linux') ||
+                    binary.name.contains('android')))
               'openssl',
           ],
         },
