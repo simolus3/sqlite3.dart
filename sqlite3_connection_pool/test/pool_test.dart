@@ -828,6 +828,10 @@ void main() {
 
           // Wait for the statement to be running inside sqlite3_step.
           await started.first;
+          final wasInterrupted = expectLater(
+            concurrentExpensiveStatement,
+            throwsA(interruptException),
+          );
 
           if (interruptBackground) {
             await Isolate.run(reader.shareableConnection.interrupt);
@@ -835,10 +839,7 @@ void main() {
             reader.shareableConnection.interrupt();
           }
 
-          await expectLater(
-            concurrentExpensiveStatement,
-            throwsA(interruptException),
-          );
+          await wasInterrupted;
           reader.returnLease();
         });
       }
