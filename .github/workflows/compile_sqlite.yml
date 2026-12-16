@@ -68,6 +68,9 @@ jobs:
             # We run Linux builds in a debian 12 container to avoid referencing
             # new glibc symbols.
             container: true
+          - os: macos-latest
+            target: apple
+            container: false
     runs-on: ${{ matrix.os }}
     name: Compile OpenSSL
     steps:
@@ -171,10 +174,10 @@ jobs:
           path: sqlite-src
 
       - name: Download compiled OpenSSL
-        if: matrix.target != 'macos' && steps.cache_build.outputs.cache-hit != 'true'
+        if: steps.cache_build.outputs.cache-hit != 'true'
         uses: actions/download-artifact@v8
         with:
-          name: openssl-libs-${{ matrix.target }}
+          name: openssl-libs-${{ matrix.target == 'macos' && 'apple' || matrix.target }}
           path: openssl-compiled
 
       - uses: dart-lang/setup-dart@v1
@@ -585,14 +588,22 @@ jobs:
             out/libsqlite3mc.*
             out/sqlite3mc.*
 
-      - name: Attest SQLCipher build SBOM
+      - name: Attest SQLCipher v4 build SBOM
         uses: actions/attest@v4
         if: inputs.attest
         with:
-          sbom-path: sbom/sqlcipher.bom.json
+          sbom-path: sbom/sqlcipher4.bom.json
           subject-path: |
-            out/libsqlcipher.*
-            out/sqlcipher.*
+            out/libsqlcipher4.*
+            out/sqlcipher4.*
+      - name: Attest SQLCipher v5 build SBOM
+        uses: actions/attest@v4
+        if: inputs.attest
+        with:
+          sbom-path: sbom/sqlcipher5.bom.json
+          subject-path: |
+            out/libsqlcipher5.*
+            out/sqlcipher5.*
 
       - name: Attest connection pools SBOM
         uses: actions/attest@v4

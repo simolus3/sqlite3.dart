@@ -7,9 +7,8 @@ const sqliteSource = 'https://sqlite.org/2026/$sqlitePath.zip';
 const sqliteMultipleCiphersSource =
     'https://github.com/utelle/SQLite3MultipleCiphers/releases/download/v2.8.0/sqlite3mc-2.8.0-sqlite-3.54.1-amalgamation.zip';
 
-const sqlcipherVersion = '4.22.0';
-const sqlcipherSource =
-    'https://github.com/sqlcipher/sqlcipher/archive/refs/tags/v$sqlcipherVersion.zip';
+const sqlcipher4Version = '4.22.0';
+const sqlcipher5Version = '5.0.0-rc.1';
 
 const tmpDir = 'tmp';
 
@@ -24,7 +23,8 @@ void main(List<String> args) async {
 
   await _downloadAndExtract(sqliteSource, 'sqlite3');
   await _downloadAndExtract(sqliteMultipleCiphersSource, 'sqlite3mc');
-  await _downloadAndExtract(sqlcipherSource, 'sqlcipher');
+  await _downloadAndExtract(_sqlcipherSource(sqlcipher4Version), 'sqlcipher4');
+  await _downloadAndExtract(_sqlcipherSource(sqlcipher5Version), 'sqlcipher5');
 
   if (await Directory('sqlite-src').exists()) {
     await Directory('sqlite-src').delete(recursive: true);
@@ -45,7 +45,8 @@ void main(List<String> args) async {
   await File('$tmpDir/$sqlitePath/sqlite3ext.h')
       .copy('sqlite-src/sqlite3/sqlite3ext.h');
 
-  await _buildSqlcipherAmalgamation();
+  await _buildSqlcipherAmalgamation(sqlcipher4Version, 'sqlcipher4');
+  await _buildSqlcipherAmalgamation(sqlcipher5Version, 'sqlcipher5');
 }
 
 Future<void> _downloadAndExtract(String url, String filename) async {
@@ -62,14 +63,14 @@ Future<void> _downloadAndExtract(String url, String filename) async {
   await _run('unzip $filename.zip', workingDirectory: tmpDir);
 }
 
-Future<void> _buildSqlcipherAmalgamation() async {
-  final dir = Directory(tmpDir).uri.resolve('sqlcipher-$sqlcipherVersion').path;
+Future<void> _buildSqlcipherAmalgamation(String version, String name) async {
+  final dir = Directory(tmpDir).uri.resolve('sqlcipher-$version').path;
   await _run('./configure', workingDirectory: dir);
   await _run('make sqlite3.c -j', workingDirectory: dir);
 
-  await Directory('sqlite-src/sqlcipher').create();
+  await Directory('sqlite-src/$name').create();
   await File('$dir/sqlite3.c')
-      .copy('sqlite-src/sqlcipher/sqlcipher_amalgamation.c');
+      .copy('sqlite-src/$name/sqlcipher_amalgamation.c');
 }
 
 Future<void> _run(String command, {String? workingDirectory}) async {
@@ -86,4 +87,8 @@ Future<void> _run(String command, {String? workingDirectory}) async {
   if (exitCode != 0) {
     exit(exitCode);
   }
+}
+
+String _sqlcipherSource(String version) {
+  return 'https://github.com/sqlcipher/sqlcipher/archive/refs/tags/v$version.zip';
 }

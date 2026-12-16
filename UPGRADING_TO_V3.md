@@ -39,7 +39,7 @@ longer functional:
 hooks:
   user_defines:
     sqlite3:
-      source: sqlcipher
+      source: sqlcipher4
 ```
 
 Alternatively, SQLite3 Multiple Ciphers is a variant also available on the web and can be enabled

@@ -68,13 +68,18 @@ sealed class SqliteBinary {
       case 'sqlite3mc':
         return fromGitHub(LibraryType.sqlite3mc);
       case 'sqlcipher':
-        return fromGitHub(LibraryType.sqlcipher);
+      case 'sqlcipher4':
+        return fromGitHub(LibraryType.sqlcipher4);
+      case 'sqlcipher5':
+        return fromGitHub(LibraryType.sqlcipher5);
       case 'test-sqlite3':
         return PrecompiledForTesting(LibraryType.sqlite3);
       case 'test-sqlite3mc':
         return PrecompiledForTesting(LibraryType.sqlite3mc);
-      case 'test-sqlcipher':
-        return PrecompiledForTesting(LibraryType.sqlcipher);
+      case 'test-sqlcipher4':
+        return PrecompiledForTesting(LibraryType.sqlcipher4);
+      case 'test-sqlcipher5':
+        return PrecompiledForTesting(LibraryType.sqlcipher5);
       case 'system':
         // For backwards compatibility, before per-OS subkeys were supported.
         final osSpecificNameKey = 'name_${targetOS.name}';

@@ -87,10 +87,10 @@ void main(List<String> args) async {
       final additionalLibDirectories = <String>[];
       final additionalLibraries = <String>[];
 
-      if (mode == SqliteFork.sqlcipher) {
-        if (isAppleTarget) {
+      if (mode case SqliteFork.sqlcipher4 || SqliteFork.sqlcipher5) {
+        if (isAppleTarget && mode == .sqlcipher4) {
           // We configure SQLCipher to link CommonCrypt, this includes required
-          // frameworks.
+          // frameworks. CommonCrypt is no longer supported by SQLCipher 5.
           additionalFlags.addAll([
             '-framework',
             'Foundation',
@@ -100,7 +100,7 @@ void main(List<String> args) async {
         } else {
           final compiledOpenSslDirectory = fs.currentDirectory.parent
               .childDirectory('openssl-compiled')
-              .childDirectory('${os.name}-${architecture.name}');
+              .childDirectory('$osName-${architecture.name}');
 
           final openSslIncludeDir = compiledOpenSslDirectory.childDirectory(
             'include',
@@ -178,7 +178,7 @@ void main(List<String> args) async {
                 'defines': {
                   'defines': ['SQLITE_ENABLE_BATCH_ATOMIC_WRITE'],
                 },
-              if (mode == SqliteFork.sqlcipher) ...{
+              if (mode case SqliteFork.sqlcipher4 || SqliteFork.sqlcipher5) ...{
                 'additional_includes': additionalIncludes,
                 'additional_flags': additionalFlags,
                 'additional_lib_directories': additionalLibDirectories,
@@ -186,7 +186,6 @@ void main(List<String> args) async {
                 'defines': {
                   'defines': [
                     // Minimum extra flags to build SQLCipher
-                    'SQLITE_HAS_CODEC',
                     'SQLITE_TEMP_STORE=2',
                     'SQLITE_EXTRA_INIT=sqlcipher_extra_init',
                     'SQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown',
@@ -195,7 +194,10 @@ void main(List<String> args) async {
                     // https://github.com/sqlcipher/sqlcipher-android/blob/7fab57af75039e5004b087086142b11a9d2a2380/sqlcipher/src/main/jni/sqlcipher/Android.mk#L9
                     'HAVE_USLEEP',
                     'SQLITE_USE_URI',
-                    if (isAppleTarget) 'SQLCIPHER_CRYPTO_CC',
+                    if (mode == .sqlcipher4) 'SQLITE_HAS_CODEC',
+                    if (mode == .sqlcipher5) 'SQLITE_DIRECT_OVERFLOW_READ=0',
+                    if (isAppleTarget && mode == .sqlcipher4)
+                      'SQLCIPHER_CRYPTO_CC',
                   ],
                 },
                 // This is the folder where all the openssl compiled archs are located
@@ -272,7 +274,8 @@ bool _skipBuild(OS targetOS, Architecture targetArch, SqliteFork type) {
     case SqliteFork.sqlite3mc:
       // Compiling sqlite3mc for x86 on Linux does not work.
       return targetOS == OS.linux && targetArch == Architecture.ia32;
-    case SqliteFork.sqlcipher:
+    case SqliteFork.sqlcipher4:
+    case SqliteFork.sqlcipher5:
       return false;
   }
 }
@@ -280,7 +283,8 @@ bool _skipBuild(OS targetOS, Architecture targetArch, SqliteFork type) {
 enum SqliteFork {
   sqlite('sqlite3', 'sqlite3.c'),
   sqlite3mc('sqlite3mc', 'sqlite3mc_amalgamation.c'),
-  sqlcipher('sqlcipher', 'sqlcipher_amalgamation.c');
+  sqlcipher4('sqlcipher4', 'sqlcipher_amalgamation.c'),
+  sqlcipher5('sqlcipher5', 'sqlcipher_amalgamation.c');
 
   final String directoryName;
   final String amalgamationFileName;

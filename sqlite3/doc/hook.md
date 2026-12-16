@@ -51,6 +51,8 @@ For each platform, three sets of binaries are available:
 - The [SQLite3MultipleCiphers build](https://github.com/utelle/SQLite3MultipleCiphers/releases)
   providing encryption support.
 - A [SQLCipher](https://www.zetetic.net/sqlcipher/) community edition build.
+  - Use `source: sqlcipher4` for the latest stable v4 release.
+  - Use `source: sqlcipher5` for a pre-release of version 5. Note that these builds are currently considered experimental.
 
 SQLite is used by default, but SQLite3MultipleCiphers can be selected through user defines, e.g.
 by adding this to `pubspec.yaml`:
@@ -59,13 +61,13 @@ by adding this to `pubspec.yaml`:
 hooks:
   user_defines:
     sqlite3:
-      source: sqlite3mc # for SQLite3MultipleCiphers, default is sqlite3. sqlcipher is also available.
+      source: sqlite3mc # for SQLite3MultipleCiphers, default is sqlite3. sqlcipher4 and sqlcipher5 are also available.
 ```
 
 > [!IMPORTANT]
 > While SQLite3 is released into the [public domain](https://sqlite.org/copyright.html), SQLite3 Multiple Ciphers
-> and SQLCipher have their own licenses. Additionally, the SQLCipher build links OpenSSL on Windows, Linux
-> and Android.
+> and SQLCipher have their own licenses. Additionally, the SQLCipher build links OpenSSL for version 5, and on version
+> 4 for Windows, Linux and Android.
 > The SQLCipher build included in `package:sqlite3` releases may include an older SQLite version than
 > the default and SQLite3 Multiple Ciphers builds.
 >
