@@ -183,6 +183,43 @@ void main() {
     );
   });
 
+  test('additional exported symbols', () async {
+    await testBuildHook(
+      userDefines: PackageUserDefines(
+        workspacePubspec: PackageUserDefinesSource(
+          defines: {
+            'source': 'source',
+            'path': 'native/sqlite3.c',
+            'additional_exported_symbols': [
+              'my_init',
+              'sqlite3_load_extension',
+            ],
+          },
+          basePath: Uri.file(p.join(d.sandbox, 'pubspec.yaml')),
+        ),
+      ),
+      mainMethod: (args) {
+        return build(args, (input, outputs) async {
+          final config = SqliteBinary.forBuild(input) as CompileSqlite;
+
+          expect(config.additionalExportedSymbols, [
+            'my_init',
+            'sqlite3_load_extension',
+          ]);
+        });
+      },
+      check: (_, _) {},
+      extensions: [
+        CodeAssetExtension(
+          targetArchitecture: Architecture.arm64,
+          targetOS: OS.macOS,
+          linkModePreference: LinkModePreference.dynamic,
+          macOS: MacOSCodeConfig(deploymentVersion: AppleVersion(13)),
+        ),
+      ],
+    );
+  });
+
   group('per-OS defines', () {
     Future<CompilerDefines> definesFor(OS os, Object defines) {
       return resolveForOS(os, {
