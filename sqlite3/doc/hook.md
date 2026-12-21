@@ -196,23 +196,9 @@ The build can be configured further with these additional options:
 - `additional_flags`: Additional compiler options.
 - `additional_lib_directories` and `additional_libraries`: Additional libraries to link.
 - `additional_exported_symbols`: Additional symbols to export from the compiled library.
-
-By default, only the symbols used by `package:sqlite3` are exported and all
-others are hidden (through a linker version script, an exported symbols list
-or a `.def` file, depending on the target OS). Symbols defined in your own C
-sources (or SQLite functions like `sqlite3_load_extension`) can only be looked
-up with `@Native` or `DynamicLibrary.lookup` if they are listed here:
-
-```yaml
-hooks:
-  user_defines:
-    sqlite3:
-      source: source
-      path: [path/to/sqlite3.c, path/to/extra.c]
-      additional_exported_symbols:
-        - my_extension_init
-        - sqlite3_load_extension
-```
+  The build hides symbols not exposed by Dart APIs by default, but if you need to statically
+  link extensions or directly call functions on the internal code asset, you can expose them by
+  listing their name in this option.
 
 If multiple C source files need to be compiled, `path` can also be set to a list of strings.
 
