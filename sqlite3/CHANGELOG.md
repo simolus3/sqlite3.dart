@@ -1,3 +1,10 @@
+## 3.9.5-wip
+
+- Add `sqlite3_sql`, `sqlite3_stmt_status`, `sqlite3_stmt_scanstatus_v2`,
+  `sqlite3_stmt_scanstatus_reset` and `sqlite3_bind_pointer` to
+  `package:sqlite3/unstable/ffi_bindings.dart`. The scanstatus functions require
+  SQLite to be compiled with `SQLITE_ENABLE_STMT_SCANSTATUS`.
+
 ## 3.9.4
 
 - Update SQLite to 3.55.0.

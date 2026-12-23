@@ -71,6 +71,12 @@ int sqlite3_step(sqlite3_stmt* pStmt);
 int sqlite3_reset(sqlite3_stmt* pStmt);
 int sqlite3_stmt_isexplain(sqlite3_stmt* pStmt);
 int sqlite3_stmt_readonly(sqlite3_stmt* pStmt);
+sqlite3_char* sqlite3_sql(sqlite3_stmt* pStmt);
+int sqlite3_stmt_status(sqlite3_stmt* pStmt, int op, int resetFlg);
+// Only available with SQLITE_ENABLE_STMT_SCANSTATUS.
+int sqlite3_stmt_scanstatus_v2(sqlite3_stmt* pStmt, int idx, int iScanStatusOp,
+                               int flags, void* pOut);
+void sqlite3_stmt_scanstatus_reset(sqlite3_stmt* pStmt);
 
 int sqlite3_column_count(sqlite3_stmt* pStmt);
 int sqlite3_bind_parameter_count(sqlite3_stmt* pStmt);
@@ -85,6 +91,8 @@ int sqlite3_bind_int64(sqlite3_stmt* pStmt, int index, int64_t data);
 int sqlite3_bind_null(sqlite3_stmt* pStmt, int index);
 int sqlite3_bind_text(sqlite3_stmt* pStmt, int index, sqlite3_char* data,
                       int length, void (*destructor)(void*));
+int sqlite3_bind_pointer(sqlite3_stmt* pStmt, int index, void* data,
+                         const sqlite3_char* type, void (*destructor)(void*));
 
 void* sqlite3_column_blob(sqlite3_stmt* pStmt, int iCol);
 double sqlite3_column_double(sqlite3_stmt* pStmt, int iCol);
