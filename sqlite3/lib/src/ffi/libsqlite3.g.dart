@@ -97,6 +97,24 @@ external int sqlite3_bind_parameter_index(
   ffi.Int Function(
     ffi.Pointer<sqlite3_stmt>,
     ffi.Int,
+    ffi.Pointer<ffi.Void>,
+    ffi.Pointer<sqlite3_char>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+  )
+>()
+external int sqlite3_bind_pointer(
+  ffi.Pointer<sqlite3_stmt> pStmt,
+  int index,
+  ffi.Pointer<ffi.Void> data,
+  ffi.Pointer<sqlite3_char> type,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>
+  destructor,
+);
+
+@ffi.Native<
+  ffi.Int Function(
+    ffi.Pointer<sqlite3_stmt>,
+    ffi.Int,
     ffi.Pointer<sqlite3_char>,
     ffi.Int,
     ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
@@ -632,6 +650,9 @@ external ffi.Pointer<ffi.Void> sqlite3_rollback_hook(
 @ffi.Native<ffi.Pointer<sqlite3_char> Function()>()
 external ffi.Pointer<sqlite3_char> sqlite3_sourceid();
 
+@ffi.Native<ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>)>()
+external ffi.Pointer<sqlite3_char> sqlite3_sql(ffi.Pointer<sqlite3_stmt> pStmt);
+
 @ffi.Native<ffi.Int Function(ffi.Pointer<sqlite3_stmt>)>()
 external int sqlite3_step(ffi.Pointer<sqlite3_stmt> pStmt);
 
@@ -643,6 +664,33 @@ external int sqlite3_stmt_isexplain(ffi.Pointer<sqlite3_stmt> pStmt);
 
 @ffi.Native<ffi.Int Function(ffi.Pointer<sqlite3_stmt>)>(isLeaf: true)
 external int sqlite3_stmt_readonly(ffi.Pointer<sqlite3_stmt> pStmt);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<sqlite3_stmt>)>()
+external void sqlite3_stmt_scanstatus_reset(ffi.Pointer<sqlite3_stmt> pStmt);
+
+@ffi.Native<
+  ffi.Int Function(
+    ffi.Pointer<sqlite3_stmt>,
+    ffi.Int,
+    ffi.Int,
+    ffi.Int,
+    ffi.Pointer<ffi.Void>,
+  )
+>()
+external int sqlite3_stmt_scanstatus_v2(
+  ffi.Pointer<sqlite3_stmt> pStmt,
+  int idx,
+  int iScanStatusOp,
+  int flags,
+  ffi.Pointer<ffi.Void> pOut,
+);
+
+@ffi.Native<ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int, ffi.Int)>()
+external int sqlite3_stmt_status(
+  ffi.Pointer<sqlite3_stmt> pStmt,
+  int op,
+  int resetFlg,
+);
 
 @ffi.Native<ffi.Pointer<sqlite3_char>>()
 external ffi.Pointer<sqlite3_char> sqlite3_temp_directory;
@@ -1037,6 +1085,20 @@ class _SymbolAddresses {
       ffi.Int Function(
         ffi.Pointer<sqlite3_stmt>,
         ffi.Int,
+        ffi.Pointer<ffi.Void>,
+        ffi.Pointer<sqlite3_char>,
+        ffi.Pointer<
+          ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
+        >,
+      )
+    >
+  >
+  get sqlite3_bind_pointer => ffi.Native.addressOf(self.sqlite3_bind_pointer);
+  ffi.Pointer<
+    ffi.NativeFunction<
+      ffi.Int Function(
+        ffi.Pointer<sqlite3_stmt>,
+        ffi.Int,
         ffi.Pointer<sqlite3_char>,
         ffi.Int,
         ffi.Pointer<
@@ -1426,6 +1488,12 @@ class _SymbolAddresses {
   get sqlite3_rollback_hook => ffi.Native.addressOf(self.sqlite3_rollback_hook);
   ffi.Pointer<ffi.NativeFunction<ffi.Pointer<sqlite3_char> Function()>>
   get sqlite3_sourceid => ffi.Native.addressOf(self.sqlite3_sourceid);
+  ffi.Pointer<
+    ffi.NativeFunction<
+      ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>)
+    >
+  >
+  get sqlite3_sql => ffi.Native.addressOf(self.sqlite3_sql);
   ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3_stmt>)>>
   get sqlite3_step => ffi.Native.addressOf(self.sqlite3_step);
   ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3_stmt>)>>
@@ -1435,6 +1503,28 @@ class _SymbolAddresses {
       ffi.Native.addressOf(self.sqlite3_stmt_isexplain);
   ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3_stmt>)>>
   get sqlite3_stmt_readonly => ffi.Native.addressOf(self.sqlite3_stmt_readonly);
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_stmt>)>>
+  get sqlite3_stmt_scanstatus_reset =>
+      ffi.Native.addressOf(self.sqlite3_stmt_scanstatus_reset);
+  ffi.Pointer<
+    ffi.NativeFunction<
+      ffi.Int Function(
+        ffi.Pointer<sqlite3_stmt>,
+        ffi.Int,
+        ffi.Int,
+        ffi.Int,
+        ffi.Pointer<ffi.Void>,
+      )
+    >
+  >
+  get sqlite3_stmt_scanstatus_v2 =>
+      ffi.Native.addressOf(self.sqlite3_stmt_scanstatus_v2);
+  ffi.Pointer<
+    ffi.NativeFunction<
+      ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int, ffi.Int)
+    >
+  >
+  get sqlite3_stmt_status => ffi.Native.addressOf(self.sqlite3_stmt_status);
   ffi.Pointer<
     ffi.NativeFunction<
       ffi.Int Function(
