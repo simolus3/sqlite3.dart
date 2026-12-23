@@ -1,4 +1,4 @@
-## 3.9.4 (unreleased)
+## 3.9.4
 
 - Update SQLite to 3.55.0.
 - Hook: Introduce `source: sqlcipher4` as an alias for `source: sqlcipher`.
