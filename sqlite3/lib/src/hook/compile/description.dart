@@ -126,6 +126,9 @@ sealed class SqliteBinary {
           additionalLibraries:
               (userDefines['additional_libraries'] as List?)?.cast() ??
               const [],
+          additionalExportedSymbols:
+              (userDefines['additional_exported_symbols'] as List?)?.cast() ??
+              const [],
         );
       default:
         throw ArgumentError.value(
@@ -450,6 +453,9 @@ final class CompileSqlite implements SqliteBinary {
   /// Additional libraries to link.
   final List<String> additionalLibraries;
 
+  /// Additional symbols to export from the compiled library.
+  final List<String> additionalExportedSymbols;
+
   CompileSqlite({
     required this.sourceFiles,
     required this.defines,
@@ -457,6 +463,7 @@ final class CompileSqlite implements SqliteBinary {
     required this.additionalFlags,
     required this.additionalLibraryDirectories,
     required this.additionalLibraries,
+    required this.additionalExportedSymbols,
   });
 }
 

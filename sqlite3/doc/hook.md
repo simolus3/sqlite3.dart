@@ -195,6 +195,10 @@ The build can be configured further with these additional options:
 - `additional_includes`: Additional include directories to add to the header search path.
 - `additional_flags`: Additional compiler options.
 - `additional_lib_directories` and `additional_libraries`: Additional libraries to link.
+- `additional_exported_symbols`: Additional symbols to export from the compiled library.
+  The build hides symbols not exposed by Dart APIs by default, but if you need to statically
+  link extensions or directly call functions on the internal code asset, you can expose them by
+  listing their name in this option.
 
 If multiple C source files need to be compiled, `path` can also be set to a list of strings.
 

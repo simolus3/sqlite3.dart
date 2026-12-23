@@ -41,6 +41,7 @@ void main(List<String> args) async {
         :final additionalFlags,
         :final additionalLibraryDirectories,
         :final additionalLibraries,
+        :final additionalExportedSymbols,
       ):
         final targetOS = input.config.code.targetOS;
         final toolchain = _Toolchain.forBuild(input.config.code);
@@ -57,7 +58,11 @@ void main(List<String> args) async {
           defines: defines,
           flags: [
             // Common build hardening options for the target toolchain.
-            ...await toolchain.extraBuildFlags(input, defines),
+            ...await toolchain.extraBuildFlags(
+              input,
+              defines,
+              additionalExportedSymbols,
+            ),
             // Setting DT_SONAME makes loading the library faster
             // (https://github.com/simolus3/sqlite3.dart/issues/451).
             if (targetOS == OS.android) '-Wl,-soname,libsqlite3.so',
@@ -100,7 +105,10 @@ enum _Toolchain {
   apple,
   unknown;
 
-  Iterable<String> _expectedSymbols(CompilerDefines defines) sync* {
+  Iterable<String> _expectedSymbols(
+    CompilerDefines defines,
+    List<String> additionalExportedSymbols,
+  ) sync* {
     bool isEnabled(String define) {
       return defines.flags.containsKey(define) && defines.flags[define] != '0';
     }
@@ -118,6 +126,8 @@ enum _Toolchain {
 
       if (available) yield symbol;
     }
+
+    yield* additionalExportedSymbols;
   }
 
   Future<void> _makeDir(Uri dir) {
@@ -128,13 +138,14 @@ enum _Toolchain {
   Future<String> _gnuLikeLinkerScript(
     Uri outputDirectory,
     CompilerDefines defines,
+    List<String> additionalExportedSymbols,
   ) async {
     await _makeDir(outputDirectory);
     final linkerScript = outputDirectory.resolve('sqlite.map').toFilePath();
     await File(linkerScript).writeAsString('''
 {
   global:
-${_expectedSymbols(defines).map((symbol) => '    $symbol;').join('\n')}
+${_expectedSymbols(defines, additionalExportedSymbols).map((symbol) => '    $symbol;').join('\n')}
   local:
     *;
 };
@@ -146,12 +157,16 @@ ${_expectedSymbols(defines).map((symbol) => '    $symbol;').join('\n')}
   Future<String> _appleSymbolsFile(
     Uri outputDirectory,
     CompilerDefines defines,
+    List<String> additionalExportedSymbols,
   ) async {
     await _makeDir(outputDirectory);
     final path = outputDirectory.resolve('sqlite.symbols').toFilePath();
-    await File(
-      path,
-    ).writeAsString(_expectedSymbols(defines).map((s) => '_$s').join('\n'));
+    await File(path).writeAsString(
+      _expectedSymbols(
+        defines,
+        additionalExportedSymbols,
+      ).map((s) => '_$s').join('\n'),
+    );
 
     return path;
   }
@@ -160,11 +175,18 @@ ${_expectedSymbols(defines).map((symbol) => '    $symbol;').join('\n')}
   Future<String> _msvcDefFile(
     Uri outputDirectory,
     CompilerDefines defines,
+    List<String> additionalExportedSymbols,
   ) async {
     await _makeDir(outputDirectory);
     final path = outputDirectory.resolve('sqlite3.def').toFilePath();
     await File(path).writeAsString(
-      ['EXPORTS', ..._expectedSymbols(defines).map((s) => '    $s')].join('\n'),
+      [
+        'EXPORTS',
+        ..._expectedSymbols(
+          defines,
+          additionalExportedSymbols,
+        ).map((s) => '    $s'),
+      ].join('\n'),
     );
     return path;
   }
@@ -172,6 +194,7 @@ ${_expectedSymbols(defines).map((symbol) => '    $symbol;').join('\n')}
   Future<List<String>> extraBuildFlags(
     BuildInput input,
     CompilerDefines defines,
+    List<String> additionalExportedSymbols,
   ) async {
     final architecture = input.config.code.targetArchitecture;
 
@@ -183,7 +206,11 @@ ${_expectedSymbols(defines).map((symbol) => '    $symbol;').join('\n')}
         '/Gy', // enable function-level linking
         '/Gw', // Package global data in COMDAT sections for optimization.
         // cl passes .def files to the linker as `/DEF:`.
-        await _msvcDefFile(input.outputDirectory, defines),
+        await _msvcDefFile(
+          input.outputDirectory,
+          defines,
+          additionalExportedSymbols,
+        ),
       ];
     } else if (this == unknown) {
       return const [];
@@ -218,9 +245,9 @@ ${_expectedSymbols(defines).map((symbol) => '    $symbol;').join('\n')}
       '-fstack-protector-strong',
       '-D_FORTIFY_SOURCE=2',
       if (isGnuLike)
-        '-Wl,--version-script=${await _gnuLikeLinkerScript(input.outputDirectory, defines)}'
+        '-Wl,--version-script=${await _gnuLikeLinkerScript(input.outputDirectory, defines, additionalExportedSymbols)}'
       else
-        '-Wl,-exported_symbols_list,${await _appleSymbolsFile(input.outputDirectory, defines)}',
+        '-Wl,-exported_symbols_list,${await _appleSymbolsFile(input.outputDirectory, defines, additionalExportedSymbols)}',
       ...switch (architecture) {
         Architecture.x64 || Architecture.ia32 => ['-fcf-protection=full'],
         Architecture.arm64 => ['-mbranch-protection=standard'],
