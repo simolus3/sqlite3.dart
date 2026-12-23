@@ -498,6 +498,18 @@ void main() {
     expect(defaultDb.access, AccessMode.inCurrentContext);
     defaultDb.database.dispose();
   });
+
+  test('can open concurrently', () async {
+    // Regression test for https://github.com/simolus3/sqlite3.dart/issues/460
+    final databases = await [
+      for (var i = 0; i < 10; i++)
+        requestDatabase('concurrent', .inMemoryShared),
+    ].wait;
+
+    for (final db in databases) {
+      db.dispose();
+    }
+  });
 }
 
 final class _FakeWorkerConnector implements WorkerConnector {

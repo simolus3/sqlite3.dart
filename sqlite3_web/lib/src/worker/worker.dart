@@ -677,7 +677,7 @@ final class DatabaseState {
 
   Future<WorkerDatabase> get opened async {
     final database = _database ??= Future.sync(() async {
-      final sqlite3 = await runner._sqlite3!;
+      final sqlite3 = await runner._sqlite3!.$1;
       final fileSystem = await vfs;
 
       sqlite3.registerVirtualFileSystem(fileSystem);
@@ -706,7 +706,7 @@ final class DatabaseState {
   }
 
   Future<void> close() async {
-    final sqlite3 = await runner._sqlite3!;
+    final sqlite3 = await runner._sqlite3!.$1;
     if (_database case final dbFuture?) {
       final database = await dbFuture;
       statementCache?.disposeAll();
@@ -790,8 +790,7 @@ final class WorkerRunner {
   final Map<int, DatabaseState> openedDatabases = {};
   var _nextDatabaseId = 0;
 
-  Future<WasmSqlite3>? _sqlite3;
-  String? _wasmUri;
+  (Future<WasmSqlite3>, String)? _sqlite3;
 
   final Mutex _compatibilityCheck = Mutex();
 
@@ -906,25 +905,26 @@ final class WorkerRunner {
   Future<void> loadWasmModule(String url) async {
     final resolved = URL(url, (globalContext['location'] as URL).href).href;
 
-    if (_sqlite3 != null) {
-      if (_wasmUri != resolved) {
+    if (_sqlite3 case (final future, final uri)?) {
+      if (uri != resolved) {
         throw StateError(
           'Workers only support a single sqlite3 wasm module, provided '
-          'different URI (has $_wasmUri, got $resolved)',
+          'different URI (has $uri, got $resolved)',
         );
       }
 
-      await _sqlite3;
+      await future;
     } else {
-      final future = _sqlite3 = _controller.loadWasmModule(resolved).onError((
+      final future = _controller.loadWasmModule(resolved).onError((
         error,
         stackTrace,
       ) {
         _sqlite3 = null;
         throw error!;
       });
+      _sqlite3 = (future, resolved);
+
       await future;
-      _wasmUri = resolved;
     }
   }
 
