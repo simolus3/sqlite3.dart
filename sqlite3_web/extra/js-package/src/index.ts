@@ -12,6 +12,7 @@ export {
 export { type ClientInitializationOptions } from "./client.js";
 export { type WebEndpoint } from "./channel.js";
 export { typeCodesForValues } from "./types.js";
+export { deleteDatabase } from "./files.js";
 
 /**
  * Prepares a {@link WebSqlite} instance.

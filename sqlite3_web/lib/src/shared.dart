@@ -94,22 +94,6 @@ String pathForOpfs(String databaseName) {
   return 'drift_db/$databaseName';
 }
 
-/// Deletes the OPFS folder storing a database with the given [databaseName] if
-/// such folder exists.
-Future<void> deleteDatabaseInOpfs(String databaseName) async {
-  final storage = storageManager;
-  if (storage == null) return;
-
-  var directory = await storage.directory;
-  try {
-    directory = await directory.getDirectory('drift_db');
-    await directory.remove(databaseName, recursive: true);
-  } on Object {
-    // fine, an error probably means that the database didn't exist in the first
-    // place.
-  }
-}
-
 extension CompleteIdbRequest on IDBRequest {
   Future<T> complete<T extends JSAny?>() {
     final completer = Completer<T>.sync();
