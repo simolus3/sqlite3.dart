@@ -28,6 +28,7 @@ base class Sqlite3Implementation implements CommonSqlite3 {
   @override
   set tempDirectory(String? value) => bindings.sqlite3_temp_directory = value;
 
+  @override
   void initialize() {
     final rc = bindings.sqlite3_initialize();
     if (rc != 0) {

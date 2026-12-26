@@ -60,6 +60,17 @@ abstract interface class CommonSqlite3 {
   /// sqlite3 is not clear about what happens when this method is called with
   /// the file system being in used. Thus, this method should be used with care.
   void unregisterVirtualFileSystem(VirtualFileSystem vfs);
+
+  /// Calls [`sqlite3_initialize`](https://sqlite.org/c3ref/initialize.html).
+  ///
+  /// Applications don't typically have to call this: By default, SQLite calls
+  /// this function when needed. With `SQLITE_OMIT_AUTOINIT` builds,
+  /// `package:sqlite3` also automatically calls this function before using
+  /// SQLite APIs.
+  ///
+  /// The only reason to call this manually is for setups where initialization
+  /// should be explicit and before any database is opened.
+  void initialize();
 }
 
 /// Version information about the sqlite3 library in use.
