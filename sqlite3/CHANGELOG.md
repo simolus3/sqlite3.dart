@@ -1,3 +1,7 @@
+## 3.9.5 (unreleased)
+
+- SQLCipher: Fix race condition in library initialization.
+
 ## 3.9.4
 
 - Update SQLite to 3.55.0.

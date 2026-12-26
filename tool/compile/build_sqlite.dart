@@ -188,6 +188,8 @@ void main(List<String> args) async {
                     // Minimum extra flags to build SQLCipher
                     'SQLITE_TEMP_STORE=2',
                     'SQLITE_EXTRA_INIT=sqlcipher_extra_init',
+                    // https://github.com/sqlcipher/sqlcipher/issues/638#issuecomment-7351457928
+                    'SQLITE_EXTRA_INIT_MUTEXED=sqlcipher_extra_init',
                     'SQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown',
                     // Default flags from SQLCipher community builds to keep compatibility with the old sqlcipher_flutter_libs
                     // which was using SQLCipher Community binaries under the hood
