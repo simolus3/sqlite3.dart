@@ -380,13 +380,6 @@ export interface ConnectToRecommendedResult {
  */
 export interface WebSqlite {
   /**
-   * Deletes a database from the given storage, if it exists.
-   *
-   * This method should not be called while the database is open.
-   */
-  deleteDatabase(name: string, storage: StorageMode): Promise<void>;
-
-  /**
    * Tries to find features related to storing and accessing datbaases.
    *
    * @param options Provide the name of the database you want to open, which allows probing whether it already exists.

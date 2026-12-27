@@ -2,22 +2,24 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:web/web.dart' as web;
 
 import '../implementation/sqlite3.dart';
+import '../sqlite3.dart';
 import '../statement.dart';
 import 'bindings.dart';
 import 'js_interop.dart';
 import 'loader.dart';
 import 'wasm_interop.dart';
 
-/// A WebAssembly version of the [CommmonSqlite3] interface.
+/// A WebAssembly version of the [CommonSqlite3] interface.
 ///
 /// This implementation supports the same API as the native version based on
 /// `dart:ffi`, but runs in the web.
 ///
 /// {@category wasm}
-final class WasmSqlite3 extends Sqlite3Implementation {
+abstract final class WasmSqlite3 implements CommonSqlite3 {
   /// Loads a web version of the sqlite3 libraries.
   ///
   /// [source] must be a byte buffer of a `sqlite.wasm` file prepared for this
@@ -94,10 +96,15 @@ final class WasmSqlite3 extends Sqlite3Implementation {
     final module = await loader.loadModule(fetchResponse);
     final bindings = WasmBindings(module, loader.dartFunctions);
 
-    return WasmSqlite3._(bindings);
+    return WasmSqlite3Implementation._(bindings);
   }
+}
 
-  WasmSqlite3._(WasmBindings bindings) : super(WasmSqliteBindings(bindings));
+@internal
+final class WasmSqlite3Implementation extends Sqlite3Implementation
+    implements WasmSqlite3 {
+  WasmSqlite3Implementation._(WasmBindings bindings)
+    : super(WasmSqliteBindings(bindings));
 }
 
 /// Web-specific extensions for [RawPreparedStatement], which allows binding

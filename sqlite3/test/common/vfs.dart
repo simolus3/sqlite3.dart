@@ -11,6 +11,10 @@ void testVfs(FutureOr<CommonSqlite3> Function() loadSqlite) {
 
   setUpAll(() async => sqlite3 = await loadSqlite());
 
+  test('initialize', () {
+    sqlite3.initialize();
+  });
+
   test('smoke check', () {
     final vfs = InMemoryFileSystem(name: 'dart');
     sqlite3.registerVirtualFileSystem(vfs);

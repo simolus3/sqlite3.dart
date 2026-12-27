@@ -1,5 +1,7 @@
-## 3.9.5-wip
+## 3.9.5 (unreleased)
 
+- SQLCipher: Fix race condition in library initialization.
+- Expose `sqlite3_initialize` via `CommonSqlite3.initialize`.
 - Add `sqlite3_sql`, `sqlite3_stmt_status`, `sqlite3_stmt_scanstatus_v2`,
   `sqlite3_stmt_scanstatus_reset` and `sqlite3_bind_pointer` to
   `package:sqlite3/unstable/ffi_bindings.dart`. The scanstatus functions require
