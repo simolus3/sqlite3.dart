@@ -117,6 +117,8 @@ enum _Toolchain {
       var available = true;
       if (symbol == 'sqlite3_column_table_name') {
         available = isEnabled('SQLITE_ENABLE_COLUMN_METADATA');
+      } else if (symbol.startsWith('sqlite3_stmt_scanstatus_')) {
+        available = isEnabled('SQLITE_ENABLE_STMT_SCANSTATUS');
       } else if (symbol.startsWith('sqlite3session_') ||
           symbol.startsWith('sqlite3changeset_')) {
         available =
