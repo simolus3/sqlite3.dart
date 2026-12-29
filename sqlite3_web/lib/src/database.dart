@@ -292,6 +292,19 @@ abstract class WebSqlite {
     required StorageMode storage,
   });
 
+  /// Reads a database with the given name and storage mode.
+  ///
+  /// This throws when no such database exists. It also only reads persisted
+  /// files, an opened IndexedDB database may have unflushed changes not picked
+  /// up by this method.
+  ///
+  /// To read in-memory databases, use [Database.fileSystem] instead.
+  @experimental
+  Future<ExportedDatabase> exportDatabase({
+    required String name,
+    required StorageMode storage,
+  });
+
   /// Tries to find features related to storing and accessing databases.
   ///
   /// The [databaseName] can optionally be used to make

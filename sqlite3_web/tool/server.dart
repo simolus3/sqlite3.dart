@@ -245,4 +245,14 @@ class TestWebDriver {
       mode.name,
     ]);
   }
+
+  Future<void> openExportedSnapshot(DatabaseImplementation impl) async {
+    final result = await driver.executeAsync(
+      "export_db(arguments[0], arguments[1])",
+      [impl.name],
+    );
+    if (result as int <= 0) {
+      throw 'Exporting or re-opening failed, see logs for details.';
+    }
+  }
 }

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:typed_data';
+import 'package:meta/meta.dart';
 import 'package:sqlite3/common.dart';
 
 /// A [StorageMode], name pair representing an existing database already stored
@@ -248,5 +249,27 @@ final class FeatureDetectionResult {
   String toString() {
     return 'Existing: $existingDatabases, available: '
         '$availableImplementations, missing: $missingFeatures';
+  }
+}
+
+/// Contents of persisted files used to store a database.
+@experimental
+final class ExportedDatabase {
+  /// Contents of the main database file.
+  final Uint8List database;
+
+  /// An additional file used to recover contents in the main database file when
+  /// a tab closes unexpectedly.
+  final Uint8List? journal;
+
+  ExportedDatabase({required this.database, required this.journal});
+
+  /// Replaces the database and journal file in a [FileSystem] with this
+  /// exported snapshot.
+  Future<void> writeTo(FileSystem fs) {
+    return (
+      fs.writeFile(.database, database),
+      fs.writeFile(.journal, journal ?? Uint8List(0)),
+    ).wait;
   }
 }

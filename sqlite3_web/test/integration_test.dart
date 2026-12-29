@@ -253,14 +253,20 @@ final class _TestConfiguration {
           }, matcher: 1);
 
           if (implementation.storage != StorageMode.inMemory) {
+            // Refreshing should still show data.
             await driver.driver.refresh();
             await driver.waitReady();
-
             await driver.openDatabase(
               implementation: implementation,
               onlyOpenVfs: true,
             );
             await driver.assertFile(true);
+
+            // So should creating a snapshot that is then imported to an
+            // in-memory clone.
+            await driver.openExportedSnapshot(implementation);
+            await driver.assertFile(true);
+            await driver.execute('PRAGMA integrity_check');
 
             await driver.driver.refresh();
             await driver.waitReady();

@@ -3,6 +3,8 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'package:sqlite3/wasm.dart' hide WorkerOptions;
+// ignore: implementation_imports
+import 'package:sqlite3/src/wasm/js_interop.dart' show ReadBlob;
 import 'package:web/web.dart'
     hide Response, Request, FileSystem, Notification, Lock;
 
@@ -541,6 +543,77 @@ final class DatabaseClient implements WebSqlite {
       case StorageMode.indexedDb:
         await IndexedDbFileSystem.deleteDatabase(name);
       case StorageMode.inMemory:
+    }
+  }
+
+  @override
+  Future<ExportedDatabase> exportDatabase({
+    required String name,
+    required StorageMode storage,
+  }) async {
+    switch (storage) {
+      case StorageMode.opfs:
+        final dir = await SimpleOpfsFileSystem.resolveDirectory(
+          pathForOpfs(name),
+          create: false,
+        );
+
+        Future<Uint8List> read(String path) async {
+          final fileHandle = await dir.getFileHandle(path).toDart;
+          final file = await fileHandle.getFile().toDart;
+          return (await file.byteBuffer()).asUint8List();
+        }
+
+        var hasJournal = true;
+        try {
+          // Since we can't delete files synchronously, we don't actually delete
+          // journal files and just mark them as deleted.
+          // Nothing in normal database operation ever deletes the main database
+          // file.
+          final meta = await read('meta');
+          if (meta.length == 2) {
+            hasJournal = meta[1] != 0;
+          }
+        } on Object {
+          // Some OPFS implementations don't store a meta file, assume contents
+          // of journal reflect the actual file state.
+        }
+
+        final (database, journal) = await (
+          read('database'),
+          hasJournal ? read('journal') : Future.syncValue(null),
+        ).wait;
+
+        return ExportedDatabase(database: database, journal: journal);
+      case StorageMode.indexedDb:
+        final db = await IndexedDbFileSystem.open(
+          dbName: name,
+          orCreate: false,
+          writeAutomatically: false,
+        );
+
+        Uint8List? read(String path) {
+          if (db.xAccess(path, 0) == 0) return null;
+
+          final file = db.xOpen(Sqlite3Filename(path), 0).file;
+          final size = file.xFileSize();
+          final buffer = Uint8List(size);
+          file.xRead(buffer, 0);
+
+          return buffer;
+        }
+
+        try {
+          return ExportedDatabase(
+            database: read('/database') ?? Uint8List(0),
+            journal: read('/database-journal'),
+          );
+        } finally {
+          await db.close();
+        }
+
+      case StorageMode.inMemory:
+        throw UnsupportedError('Exporting in-memory databases');
     }
   }
 

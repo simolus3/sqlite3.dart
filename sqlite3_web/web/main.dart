@@ -120,6 +120,20 @@ void main() {
     );
     return true.toJS;
   });
+  _addCallbackForWebDriver('export_db', (arg) async {
+    final sqlite = webSqlite!;
+    final storage = DatabaseImplementation.values.byName(arg!).storage;
+
+    final export = await sqlite.exportDatabase(
+      name: databaseName,
+      storage: storage,
+    );
+    final db = database = await sqlite.connect(databaseName, .inMemoryLocal);
+    await export.writeTo(db.fileSystem);
+    final rows = await db.select('SELECT * FROM foo;');
+
+    return rows.result.length.toJS;
+  });
   _addCallbackForWebDriver('check_read_write', (arg) async {
     final vfs = database!.fileSystem;
 

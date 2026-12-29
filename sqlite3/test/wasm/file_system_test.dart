@@ -45,7 +45,7 @@ Future<void> main() async {
       // should still be able to read that.
       {
         final idb = AsynchronousIndexedDbFileSystem(name);
-        await idb.open();
+        await idb.open(true);
 
         final db = idb.database!;
         final txn = db.transaction(
@@ -86,7 +86,7 @@ Future<void> main() async {
       // 8192 but with a trailing block stored at offset 8192.
       {
         final idb = AsynchronousIndexedDbFileSystem(name);
-        await idb.open();
+        await idb.open(true);
 
         final db = idb.database!;
         final txn = db.transaction(
@@ -173,6 +173,16 @@ Future<void> main() async {
       expect(database2.userVersion, 1);
       expect(database2.select('SELECT * FROM users'), hasLength(200));
     }, onPlatform: {'wasm': Skip('Broken on dart2wasm')});
+
+    test('can open database without creating it', () async {
+      await expectLater(
+        IndexedDbFileSystem.open(dbName: 'does-not-exist', orCreate: false),
+        throwsA(anything),
+      );
+
+      final all = await IndexedDbFileSystem.databases();
+      expect(all, isNot(contains('does-not-exist')));
+    });
   });
 }
 

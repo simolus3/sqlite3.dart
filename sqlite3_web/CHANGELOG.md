@@ -1,3 +1,8 @@
+## 0.9.8
+
+- Add `WebSqlite.exportDatabase` to export contents of a persisted database
+  without opening it.
+
 ## 0.9.7
 
 - Fix integers outside the safe range of a JavaScript number (beyond 2^53) being

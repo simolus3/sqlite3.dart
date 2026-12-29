@@ -55,12 +55,17 @@ class AsynchronousIndexedDbFileSystem {
 
   bool get _isClosed => _database == null;
 
-  Future<void> open() async {
+  Future<void> open(bool orCreate) async {
     // We need to wrap the open call in a completer. Otherwise the `open()`
     // future never completes if we're blocked.
     final completer = Completer<web.IDBDatabase>.sync();
     final openRequest = indexedDB!.open(_dbName, 1);
     openRequest.onupgradeneeded = (web.IDBVersionChangeEvent change) {
+      if (!orCreate) {
+        openRequest.transaction!.abort();
+        return;
+      }
+
       final database = openRequest.result as web.IDBDatabase;
       if (change.oldVersion == 0) {
         final files = database.createObjectStore(
@@ -491,10 +496,15 @@ final class IndexedDbFileSystem extends BaseVirtualFileSystem {
     String vfsName = 'indexeddb',
     Random? random,
     bool writeAutomatically = true,
+
+    /// Whether to create the database if it doesn't exist yet (the default).
+    ///
+    /// When disabled, opening will throw instead.
+    bool orCreate = true,
   }) async {
     final fs = IndexedDbFileSystem._(dbName, vfsName: vfsName, random: random);
     fs._writeAutomatically = writeAutomatically;
-    await fs._asynchronous.open();
+    await fs._asynchronous.open(orCreate);
     await fs._readFiles();
     return fs;
   }
