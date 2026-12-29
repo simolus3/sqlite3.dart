@@ -28,7 +28,7 @@ void main() {
     )..keepIsolateAlive = false;
 
     using((alloc) {
-      final type = 'dart'.toNativeUtf8();
+      final type = 'dart'.toNativeUtf8(allocator: alloc);
 
       final stmt = db.prepare('SELECT ?');
       stmt.raw.bindPointer(1, type.cast(), type, callable.nativeFunction);
