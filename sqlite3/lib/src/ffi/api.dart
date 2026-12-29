@@ -3,9 +3,13 @@ library;
 
 import 'dart:ffi';
 
+import 'package:ffi/ffi.dart';
+import 'package:meta/meta.dart';
+
 import '../database.dart';
 import '../sqlite3.dart';
 import '../statement.dart';
+import 'bindings.dart';
 import 'libsqlite3.g.dart' as libsqlite3;
 import 'implementation.dart';
 
@@ -244,4 +248,30 @@ abstract class PreparedStatement implements CommonPreparedStatement {
   /// This is an advanced and low-level API that can be used to transfer
   /// ownership of statements originally opened in Dart to native code.
   Pointer<void> leak();
+}
+
+/// Native-only extensions for raw prepared statements.
+///
+/// {@category native}
+extension NativeRawStatement on RawPreparedStatement {
+  /// Invokes `sqlite3_bind_pointer`.
+  ///
+  /// This binds the value at [index] to `NULL`, but associates the given
+  /// pointer for the given type string.
+  @experimental
+  void bindPointer(
+    int index,
+    Pointer<Void> ptr,
+    Pointer<Utf8> type,
+    Pointer<NativeFunction<Void Function(Pointer<Void>)>> destructor,
+  ) {
+    final rc = libsqlite3.sqlite3_bind_pointer(
+      (rawStatement as FfiStatement).stmt,
+      index,
+      ptr,
+      type.cast(),
+      destructor,
+    );
+    handleBindRc(rc);
+  }
 }

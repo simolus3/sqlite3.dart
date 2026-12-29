@@ -2,6 +2,7 @@
 
 - SQLCipher: Fix race condition in library initialization.
 - Expose `sqlite3_initialize` via `CommonSqlite3.initialize`.
+- Native: Allow binding pointers to prepared statements via `NativeRawStatement.bindPointer`.
 
 ## 3.9.4
 
