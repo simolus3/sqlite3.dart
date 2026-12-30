@@ -195,6 +195,7 @@ abstract class Database {
   /// `WorkerDatabase` subclass.
   Future<JSAny?> customRequest(
     JSAny? request, {
+    JSArray<JSAny>? transfer,
     LockToken? token,
     Future<void>? abortTrigger,
   });
@@ -230,7 +231,7 @@ abstract class ClientConnection {
   Future<void> get closed;
 
   /// Sends a custom request __towards the client__.
-  Future<JSAny?> customRequest(JSAny? request);
+  Future<JSAny?> customRequest(JSAny? request, {JSArray<JSAny> transfer});
 }
 
 /// A [CommonDatabase] wrapped with functionality to handle custom requests.

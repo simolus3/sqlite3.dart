@@ -573,7 +573,10 @@ final class _ClientConnection extends ProtocolChannel
   }
 
   @override
-  Future<JSAny?> customRequest(JSAny? request) async {
+  Future<JSAny?> customRequest(
+    JSAny? request, {
+    JSArray<JSAny>? transfer,
+  }) async {
     final response = await sendRequest(
       newCustomRequest(
         requestId: 0,
@@ -582,6 +585,7 @@ final class _ClientConnection extends ProtocolChannel
         lockId: null,
       ),
       MessageType.simpleSuccessResponse,
+      transfer: transfer,
     );
     return response.response;
   }

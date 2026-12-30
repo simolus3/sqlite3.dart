@@ -11,6 +11,7 @@ import 'package:sqlite3_web/sqlite3_web.dart';
 import 'package:sqlite3_web/src/client.dart';
 import 'package:sqlite3_web/src/statement_cache.dart';
 import 'package:test/test.dart';
+import 'package:web/web.dart' as web;
 
 import 'protocol_test.dart';
 
@@ -354,6 +355,21 @@ void main() {
       await lockA;
       expect((await a.customRequest(null) as JSString).toDart, 'response');
     });
+  });
+
+  test('can include transfer objects in custom request', () async {
+    final fakeWorkers = openFakeWorkers();
+    final client = WebSqlite.open(
+      workers: _FakeWorkerConnector(() => fakeWorkers),
+      wasmModule: sqlite3WasmUri,
+    );
+    final database = await client.connect(
+      'foo',
+      DatabaseImplementation.inMemoryShared,
+    );
+
+    final channel = web.MessageChannel();
+    await database.customRequest(channel.port1, transfer: [channel.port1].toJS);
   });
 
   test('can close clients', () async {

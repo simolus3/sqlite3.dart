@@ -11,9 +11,8 @@ import 'helper.g.dart';
 import 'messages.dart';
 
 extension MessageUtils on Message {
-  void sendToPort(MessagePort port) {
-    final transfer = extractTransferrable(this);
-    port.postMessage(this, transfer);
+  void sendToPort(MessagePort port, JSArray<JSAny>? transfer) {
+    port.postMessage(this, transfer ?? extractTransferrable(this));
   }
 
   void sendToWorker(WorkerHandle port) {

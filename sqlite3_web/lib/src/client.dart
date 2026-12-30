@@ -159,6 +159,7 @@ final class RemoteDatabase implements Database {
   @override
   Future<JSAny?> customRequest(
     JSAny? request, {
+    JSArray<JSAny>? transfer,
     LockToken? token,
     Future<void>? abortTrigger,
   }) async {
@@ -171,6 +172,7 @@ final class RemoteDatabase implements Database {
       ),
       MessageType.simpleSuccessResponse,
       abortTrigger: abortTrigger,
+      transfer: transfer,
     );
     return response.response;
   }

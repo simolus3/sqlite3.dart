@@ -119,8 +119,8 @@ abstract base class ProtocolChannel extends RequestHandler {
 
   Future<void> get closed => _closed.future;
 
-  void _send(Message message) {
-    message.sendToPort(_port);
+  void _send(Message message, [JSArray<JSAny>? transfer]) {
+    message.sendToPort(_port, transfer);
   }
 
   /// Handle an incoming message from the client.
@@ -175,6 +175,7 @@ abstract base class ProtocolChannel extends RequestHandler {
     Request request,
     MessageType<Res> expectedType, {
     Future<void>? abortTrigger,
+    JSArray<JSAny>? transfer,
   }) async {
     if (_closed.isCompleted) {
       throw ChannelClosedException._();
@@ -183,7 +184,7 @@ abstract base class ProtocolChannel extends RequestHandler {
     final id = _nextRequestId++;
     final completer = _responses[id] = Completer.sync();
 
-    _send(request..requestId = id);
+    _send(request..requestId = id, transfer);
     var hasResponse = false;
 
     if (abortTrigger != null) {
