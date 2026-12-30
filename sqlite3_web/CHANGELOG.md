@@ -1,4 +1,4 @@
-## 0.9.9 (unreleased)
+## 0.9.9
 
 - Add `DatabaseImplementation.preferrableMode` to sort implementations by quality.
 - Allow including objects to transfer with custom requests.
