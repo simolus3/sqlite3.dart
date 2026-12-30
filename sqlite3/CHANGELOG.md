@@ -1,3 +1,7 @@
+## 3.9.6
+
+- Web: Fix `WasmSqlite3.loadFromUrlString` not interpreting relative URLs correctly.
+
 ## 3.9.5
 
 - SQLCipher: Fix race condition in library initialization.

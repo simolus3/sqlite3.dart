@@ -83,8 +83,7 @@ abstract final class WasmSqlite3 implements CommonSqlite3 {
       options = web.RequestInit(headers: headersJs);
     }
 
-    final jsUri = web.URL(url, (globalContext['location'] as web.URL).href);
-    final response = await fetch(jsUri, options).toDart;
+    final response = await fetch(url.toJS, options).toDart;
     return _load(response, loader);
   }
 

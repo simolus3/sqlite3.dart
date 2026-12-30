@@ -3,7 +3,7 @@ library;
 
 import 'dart:js_interop';
 
-import 'package:web/web.dart' show URL, Response, RequestInit;
+import 'package:web/web.dart' show Response, RequestInit;
 
 @JS()
-external JSPromise<Response> fetch(URL resource, [RequestInit? options]);
+external JSPromise<Response> fetch(JSString resource, [RequestInit? options]);
