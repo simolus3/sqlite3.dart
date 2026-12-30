@@ -1,4 +1,4 @@
-## 3.9.5 (unreleased)
+## 3.9.5
 
 - SQLCipher: Fix race condition in library initialization.
 - Expose `sqlite3_initialize` via `CommonSqlite3.initialize`.
