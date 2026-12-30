@@ -1,3 +1,7 @@
+## 0.9.9 (unreleased)
+
+- Add `DatabaseImplementation.preferrableMode` to sort implementations by quality.
+
 ## 0.9.8
 
 - Add `WebSqlite.exportDatabase` to export contents of a persisted database

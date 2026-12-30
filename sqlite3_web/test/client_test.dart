@@ -2,7 +2,6 @@
 library;
 
 import 'package:sqlite3_web/sqlite3_web.dart';
-import 'package:sqlite3_web/src/client.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -10,7 +9,7 @@ void main() {
     final all = DatabaseImplementation.values.toList();
 
     all.shuffle();
-    all.sort(DatabaseClient.preferrableMode);
+    all.sort(DatabaseImplementation.preferrableMode);
 
     expect(all, [
       DatabaseImplementation.opfsShared,

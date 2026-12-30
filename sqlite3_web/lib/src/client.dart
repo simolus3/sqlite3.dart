@@ -811,7 +811,7 @@ final class DatabaseClient implements WebSqlite {
 
     // Enum values are ordered by preferrability, so just pick the best option
     // left.
-    availableImplementations.sort(preferrableMode);
+    availableImplementations.sort(DatabaseImplementation.preferrableMode);
 
     final implementation =
         availableImplementations.firstOrNull ??
@@ -844,32 +844,6 @@ final class DatabaseClient implements WebSqlite {
     _connectionToDedicatedInShared = null;
     _connectionToDedicated = null;
     _connectionToLocal = null;
-  }
-
-  /// Compares available ways to access databases by the performance and
-  /// and reliability of the implementation.
-  ///
-  /// Returns negative values if `a` is more preferrable than `b` and positive
-  /// values if `b` is more preferrable than `a`.
-  static int preferrableMode(
-    DatabaseImplementation a,
-    DatabaseImplementation b,
-  ) {
-    // First, prefer OPFS (an actual file system API) over IndexedDB, a custom
-    // file system implementation.
-    if (a.storage != b.storage) {
-      return a.storage.index.compareTo(b.storage.index);
-    }
-
-    // In a storage API, prefer shared workers which cause less contention
-    // because we can actually share database resources between tabs.
-    if (a.access != b.access) {
-      return a.access.index.compareTo(b.access.index);
-    }
-
-    // Storage and access are only equal between opfsAtomics and
-    // opfsWithExternalLocks. We prefer the latter.
-    return a.index.compareTo(b.index);
   }
 }
 
