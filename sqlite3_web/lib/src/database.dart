@@ -75,10 +75,19 @@ final class CustomClientDatabaseRequest extends CustomClientRequest {
   /// Requesting a lock automatically respects an [abortSignal].
   final Future<T> Function<T>(T Function() inner) useLock;
 
+  /// The file system used to implement the database.
+  ///
+  /// Note that depending on the database configuration, the VFS may be unusable
+  /// outside of a [useLock] call.
+  // TODO: Remove here and add to DatabaseController.openDatabase instead.
+  final VirtualFileSystem vfs;
+
+  @internal
   CustomClientDatabaseRequest({
     required super.request,
     required super.abortSignal,
     required this.useLock,
+    required this.vfs,
   });
 }
 

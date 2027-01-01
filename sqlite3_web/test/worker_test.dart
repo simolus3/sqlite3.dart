@@ -339,8 +339,8 @@ void main() {
       final lockA = a.requestLock((token) async {
         obtainedA.complete();
         expect(
-          (await a.customRequest(null, token: token) as JSString).toDart,
-          'response',
+          (await a.customRequest(null, token: token) as JSNumber).toDartInt,
+          1,
         );
         await releaseA.future;
       });
@@ -353,7 +353,7 @@ void main() {
 
       releaseA.complete();
       await lockA;
-      expect((await a.customRequest(null) as JSString).toDart, 'response');
+      expect((await a.customRequest(null) as JSNumber).toDartInt, 1);
     });
   });
 
@@ -580,7 +580,7 @@ final class _TestDatabase extends WorkerDatabase {
     CustomClientDatabaseRequest request,
   ) {
     return request.useLock(() {
-      return 'response'.toJS;
+      return request.vfs.xAccess('/database', 0).toJS;
     });
   }
 

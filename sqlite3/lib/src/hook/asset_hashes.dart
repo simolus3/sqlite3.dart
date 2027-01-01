@@ -6,7 +6,7 @@
 
 // dart format off
 // ignore: unnecessary_nullable_for_final_variable_declarations
-const String? releaseTag = 'sqlite3-3.9.5';
+const String? releaseTag = 'sqlite3-3.9.6';
 
 const Map<String, String> assetNameToSha256Hash = {
   'libsqlcipher4.arm.android.so': 'ade7dff75c92f2e212061d228ecf0399fa77adb4423e170fb2311d04319f48a4',

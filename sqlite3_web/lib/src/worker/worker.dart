@@ -248,6 +248,7 @@ final class _ClientConnection extends ProtocolChannel
         useLock: <T>(block) {
           return database.useLock(lockId, abortSignal, block);
         },
+        vfs: await database.database.vfs,
       );
 
       response = await (await database.database.opened).handleCustomRequest(

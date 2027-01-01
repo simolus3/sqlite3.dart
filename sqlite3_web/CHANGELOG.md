@@ -1,3 +1,7 @@
+## 0.9.10
+
+- Expose VFS of a database in `CustomClientDatabaseRequest`.
+
 ## 0.9.9
 
 - Add `DatabaseImplementation.preferrableMode` to sort implementations by quality.
